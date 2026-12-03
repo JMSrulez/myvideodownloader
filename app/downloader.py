@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
 
@@ -15,6 +16,56 @@ def _is_vimeo_extractor(info: dict[str, Any]) -> bool:
     extractor = (info.get("extractor") or "").lower()
     extractor_key = (info.get("extractor_key") or "").lower()
     return "vimeo" in extractor or "vimeo" in extractor_key
+
+
+def _extract_vimeo_id_hash(url: str) -> tuple[str | None, str | None]:
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+
+    path_parts = [p for p in parsed.path.split("/") if p]
+
+    video_id: str | None = None
+    video_hash: str | None = None
+
+    # https://vimeo.com/<id>/<hash>
+    if host.endswith("vimeo.com") and path_parts:
+        if path_parts[0].isdigit():
+            video_id = path_parts[0]
+            if len(path_parts) >= 2 and path_parts[1]:
+                video_hash = path_parts[1]
+
+    # https://player.vimeo.com/video/<id>?h=<hash>
+    if host == "player.vimeo.com" and len(path_parts) >= 2:
+        if path_parts[0] == "video" and path_parts[1].isdigit():
+            video_id = path_parts[1]
+
+    qs = parse_qs(parsed.query)
+    if "h" in qs and qs["h"]:
+        video_hash = qs["h"][0]
+
+    return video_id, video_hash
+
+
+def normalize_vimeo_url(url: str) -> str:
+    """Normalize various Vimeo share URLs into the player URL.
+
+    This avoids a common failure mode where `vimeo.com/<id>` extraction requires a login,
+    while the player URL works fine for unlisted/private-link shares.
+    """
+
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if "vimeo.com" not in host:
+        return url
+
+    video_id, video_hash = _extract_vimeo_id_hash(url)
+    if not video_id:
+        return url
+
+    player = f"https://player.vimeo.com/video/{video_id}"
+    if video_hash:
+        player = f"{player}?h={video_hash}"
+    return player
 
 
 @dataclass(frozen=True)
@@ -39,6 +90,8 @@ def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
 
 
 def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
+    url = normalize_vimeo_url(url)
+
     ydl_opts = _base_ydl_opts(cookies_file=cookies_file)
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -65,6 +118,8 @@ def download_best_to_mp4(
     progress_cb: ProgressCallback,
     cookies_file: str | None = None,
 ) -> None:
+    url = normalize_vimeo_url(url)
+
     job_dir.mkdir(parents=True, exist_ok=True)
 
     # Attempt 1: best download + remux to MP4 if needed (fast path)

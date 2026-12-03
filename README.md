@@ -18,7 +18,10 @@ Open:
 
 Some Vimeo videos require a logged-in session even if they look "public".
 
-If you see an error like:
+The app normalizes Vimeo share links to the player URL (e.g. `player.vimeo.com/...`) automatically,
+which fixes many "login required" errors.
+
+If you still see an error like:
 
 - `The web client only works when logged-in`
 
