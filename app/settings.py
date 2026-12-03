@@ -14,12 +14,21 @@ def _get_int(name: str, default: int) -> int:
         return default
 
 
+def _get_str(name: str) -> str | None:
+    value = os.environ.get(name)
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: str
     max_concurrent_jobs: int
     job_ttl_seconds: int
     log_level: str
+    yt_dlp_cookies_file: str | None
 
 
 def get_settings() -> Settings:
@@ -28,4 +37,5 @@ def get_settings() -> Settings:
         max_concurrent_jobs=_get_int("MAX_CONCURRENT_JOBS", 2),
         job_ttl_seconds=_get_int("JOB_TTL_SECONDS", 15 * 60),
         log_level=os.environ.get("LOG_LEVEL", "INFO"),
+        yt_dlp_cookies_file=_get_str("YTDLP_COOKIES_FILE"),
     )

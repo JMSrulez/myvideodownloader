@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from yt_dlp.utils import DownloadError
+
 from .downloader import UnsupportedUrlError, download_best_to_mp4, probe_url
 from .models import JobInfo, JobOutput, JobProgress
 
@@ -25,6 +27,20 @@ def _safe_join(base: Path, filename: str) -> Path:
     except ValueError as e:
         raise ValueError("Invalid file path") from e
     return candidate
+
+
+def _human_yt_dlp_error(e: DownloadError) -> str:
+    # yt-dlp wraps most messages as: "ERROR: ..."
+    msg = str(e)
+    msg = msg.replace("ERROR: ", "").strip()
+
+    if "only works when logged-in" in msg.lower():
+        return (
+            "Vimeo demande une session connectée pour cette vidéo. "
+            "Exporte tes cookies (format Netscape) et monte-les dans le conteneur, puis définis YTDLP_COOKIES_FILE."
+        )
+
+    return msg or "yt-dlp error"
 
 
 @dataclass
@@ -64,7 +80,14 @@ class _Job:
 
 
 class JobStore:
-    def __init__(self, *, data_dir: Path, ttl_seconds: int, max_concurrent_jobs: int) -> None:
+    def __init__(
+        self,
+        *,
+        data_dir: Path,
+        ttl_seconds: int,
+        max_concurrent_jobs: int,
+        cookies_file: str | None,
+    ) -> None:
         self._data_dir = data_dir
         self._jobs_dir = data_dir / "jobs"
         self._ttl = timedelta(seconds=ttl_seconds)
@@ -72,6 +95,7 @@ class JobStore:
         self._lock = asyncio.Lock()
         self._sem = asyncio.Semaphore(max_concurrent_jobs)
         self._log = logging.getLogger("jobs")
+        self._cookies_file = cookies_file
 
     @property
     def jobs_dir(self) -> Path:
@@ -81,7 +105,10 @@ class JobStore:
         return self._jobs_dir / job_id
 
     async def create_job(self, *, job_id: str, url: str) -> _Job:
-        probe = await asyncio.to_thread(probe_url, url)
+        try:
+            probe = await asyncio.to_thread(probe_url, url, cookies_file=self._cookies_file)
+        except DownloadError as e:
+            raise UnsupportedUrlError(_human_yt_dlp_error(e)) from e
 
         job = _Job(id=job_id, url=url, created_at=_utcnow())
         job.title = probe.title
@@ -209,7 +236,13 @@ class JobStore:
                 loop.call_soon_threadsafe(asyncio.create_task, self._set_progress(job_id, progress))
 
             try:
-                await asyncio.to_thread(download_best_to_mp4, url=job.url, job_dir=job_dir, progress_cb=hook)
+                await asyncio.to_thread(
+                    download_best_to_mp4,
+                    url=job.url,
+                    job_dir=job_dir,
+                    progress_cb=hook,
+                    cookies_file=self._cookies_file,
+                )
                 outputs = await self.list_outputs(job_id)
                 async with self._lock:
                     job = self._jobs.get(job_id)
@@ -221,6 +254,8 @@ class JobStore:
                     job.progress = JobProgress(stage="finished", percent=100.0)
             except UnsupportedUrlError as e:
                 await self._fail(job_id, str(e))
+            except DownloadError as e:
+                await self._fail(job_id, _human_yt_dlp_error(e))
             except Exception as e:
                 await self._fail(job_id, f"Download failed: {e}")
 

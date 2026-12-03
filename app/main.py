@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .job_store import JobStore
@@ -29,6 +29,7 @@ job_store = JobStore(
     data_dir=Path(settings.data_dir),
     ttl_seconds=settings.job_ttl_seconds,
     max_concurrent_jobs=settings.max_concurrent_jobs,
+    cookies_file=settings.yt_dlp_cookies_file,
 )
 
 
@@ -48,6 +49,12 @@ app = FastAPI(title="VideoDownloader", lifespan=lifespan)
 
 web_dir = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=str(web_dir)), name="static")
+
+
+@app.get("/favicon.ico")
+async def favicon() -> Response:
+    # Avoid noisy 404s; you can add a real icon later.
+    return Response(status_code=204)
 
 
 @app.get("/", response_class=HTMLResponse)

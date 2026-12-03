@@ -25,12 +25,21 @@ class ProbeResult:
     extractor: str | None
 
 
-def probe_url(url: str) -> ProbeResult:
-    ydl_opts: dict[str, Any] = {
+def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
+    opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
     }
+
+    if cookies_file:
+        opts["cookiefile"] = cookies_file
+
+    return opts
+
+
+def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
+    ydl_opts = _base_ydl_opts(cookies_file=cookies_file)
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -49,33 +58,58 @@ def probe_url(url: str) -> ProbeResult:
 ProgressCallback = Callable[[dict[str, Any]], None]
 
 
-def download_best_to_mp4(*, url: str, job_dir: Path, progress_cb: ProgressCallback) -> None:
+def download_best_to_mp4(
+    *,
+    url: str,
+    job_dir: Path,
+    progress_cb: ProgressCallback,
+    cookies_file: str | None = None,
+) -> None:
     job_dir.mkdir(parents=True, exist_ok=True)
 
     # Attempt 1: best download + remux to MP4 if needed (fast path)
     try:
-        _download(url=url, job_dir=job_dir, progress_cb=progress_cb, mode="remux")
+        _download(
+            url=url,
+            job_dir=job_dir,
+            progress_cb=progress_cb,
+            mode="remux",
+            cookies_file=cookies_file,
+        )
         return
     except Exception:
         # Attempt 2: best download + recode to MP4 (slow path)
-        _download(url=url, job_dir=job_dir, progress_cb=progress_cb, mode="recode")
+        _download(
+            url=url,
+            job_dir=job_dir,
+            progress_cb=progress_cb,
+            mode="recode",
+            cookies_file=cookies_file,
+        )
 
 
-def _download(*, url: str, job_dir: Path, progress_cb: ProgressCallback, mode: str) -> None:
+def _download(
+    *,
+    url: str,
+    job_dir: Path,
+    progress_cb: ProgressCallback,
+    mode: str,
+    cookies_file: str | None,
+) -> None:
     outtmpl = str(job_dir / "download.%(ext)s")
 
-    ydl_opts: dict[str, Any] = {
-        "quiet": True,
-        "no_warnings": True,
-        "noplaylist": True,
-        "format": "bv*+ba/b",
-        "outtmpl": {"default": outtmpl},
-        "progress_hooks": [progress_cb],
-        "merge_output_format": "mp4",
-        "concurrent_fragment_downloads": 4,
-        "retries": 3,
-        "fragment_retries": 3,
-    }
+    ydl_opts = _base_ydl_opts(cookies_file=cookies_file)
+    ydl_opts.update(
+        {
+            "format": "bv*+ba/b",
+            "outtmpl": {"default": outtmpl},
+            "progress_hooks": [progress_cb],
+            "merge_output_format": "mp4",
+            "concurrent_fragment_downloads": 4,
+            "retries": 3,
+            "fragment_retries": 3,
+        }
+    )
 
     if mode == "remux":
         ydl_opts["remuxvideo"] = "mp4"
