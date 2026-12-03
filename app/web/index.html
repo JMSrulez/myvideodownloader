@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VideoDownloader</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>VideoDownloader</h1>
+      <p class="muted">V1: Vimeo uniquement • MP4 forcé</p>
+
+      <form id="form">
+        <label for="url">URL Vimeo</label>
+        <input id="url" name="url" type="url" placeholder="https://vimeo.com/..." required />
+        <button id="submit" type="submit">Télécharger</button>
+      </form>
+
+      <section id="meta" class="card hidden">
+        <div class="meta">
+          <img id="thumb" class="thumb" alt="" />
+          <div>
+            <div id="title" class="title"></div>
+            <div id="duration" class="muted"></div>
+          </div>
+        </div>
+        <div class="progress">
+          <div id="bar" class="bar"></div>
+        </div>
+        <div id="status" class="muted"></div>
+        <div id="links" class="links"></div>
+      </section>
+
+      <section id="error" class="error hidden"></section>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
