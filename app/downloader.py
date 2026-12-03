@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
@@ -12,10 +12,21 @@ class UnsupportedUrlError(RuntimeError):
     pass
 
 
-def _is_vimeo_extractor(info: dict[str, Any]) -> bool:
+Platform = Literal["vimeo", "youtube"]
+
+
+def _platform_from_extractor(info: dict[str, Any]) -> Platform | None:
     extractor = (info.get("extractor") or "").lower()
     extractor_key = (info.get("extractor_key") or "").lower()
-    return "vimeo" in extractor or "vimeo" in extractor_key
+
+    if "vimeo" in extractor or "vimeo" in extractor_key:
+        return "vimeo"
+
+    # Covers youtube, youtube:tab, youtube:shorts, etc.
+    if "youtube" in extractor or "youtube" in extractor_key:
+        return "youtube"
+
+    return None
 
 
 def _extract_vimeo_id_hash(url: str) -> tuple[str | None, str | None]:
@@ -70,6 +81,7 @@ def normalize_vimeo_url(url: str) -> str:
 
 @dataclass(frozen=True)
 class ProbeResult:
+    platform: Platform
     title: str | None
     duration_seconds: int | None
     thumbnail_url: str | None
@@ -89,18 +101,28 @@ def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
     return opts
 
 
+def _normalize_url(url: str) -> str:
+    # Currently only Vimeo needs special normalization.
+    return normalize_vimeo_url(url)
+
+
 def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
-    url = normalize_vimeo_url(url)
+    url = _normalize_url(url)
 
     ydl_opts = _base_ydl_opts(cookies_file=cookies_file)
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
 
-    if not isinstance(info, dict) or not _is_vimeo_extractor(info):
-        raise UnsupportedUrlError("Only Vimeo URLs are supported for now")
+    if not isinstance(info, dict):
+        raise UnsupportedUrlError("Unsupported URL")
+
+    platform = _platform_from_extractor(info)
+    if platform is None:
+        raise UnsupportedUrlError("Only Vimeo and YouTube URLs are supported for now")
 
     return ProbeResult(
+        platform=platform,
         title=info.get("title"),
         duration_seconds=info.get("duration"),
         thumbnail_url=info.get("thumbnail"),
@@ -118,7 +140,7 @@ def download_best_to_mp4(
     progress_cb: ProgressCallback,
     cookies_file: str | None = None,
 ) -> None:
-    url = normalize_vimeo_url(url)
+    url = _normalize_url(url)
 
     job_dir.mkdir(parents=True, exist_ok=True)
 
