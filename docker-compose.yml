@@ -2,7 +2,7 @@ services:
   web:
     build: .
     ports:
-      - "8000:8000"
+      - "8089:8000"
     environment:
       LOG_LEVEL: DEBUG
       DATA_DIR: /data
