@@ -12,7 +12,7 @@ docker compose up --build
 
 Open:
 
-- http://localhost:8000
+- http://localhost:8089
 
 ## Cookies (optional)
 
@@ -35,5 +35,6 @@ Example (create `cookies/cookies.txt` locally):
 ## Notes
 
 - V1: Vimeo + YouTube + X.
+- X reliability: when `curl-cffi` is installed, you can opt-in to yt-dlp impersonation with `YTDLP_IMPERSONATE` (e.g. `chrome`).
 - MP4 is forced: first try remux to MP4, otherwise recode to MP4.
 - Files are stored under `/data` in the container and deleted after the TTL.

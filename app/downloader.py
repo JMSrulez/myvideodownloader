@@ -5,6 +5,9 @@ from pathlib import Path
 from typing import Any, Callable, Literal
 from urllib.parse import parse_qs, urlparse, urlunparse
 
+import os
+import logging
+
 import yt_dlp
 
 
@@ -148,8 +151,38 @@ def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
         opts["cookiefile"] = cookies_file
 
     # Helps with X/Twitter reliability; only enabled if curl_cffi is installed.
-    if _has_curl_cffi():
-        opts["impersonate"] = "chrome"
+    #
+    # Note: recent yt-dlp versions expect an `ImpersonateTarget` object in python API
+    # (the CLI parses strings into this type). Passing a raw string can crash yt-dlp
+    # at init time with an AssertionError.
+    # Opt-in: only enable if user sets YTDLP_IMPERSONATE.
+    # Default is disabled because a mismatched yt-dlp/impersonate API can break all downloads.
+    impersonate_str = os.environ.get("YTDLP_IMPERSONATE")
+    if _has_curl_cffi() and impersonate_str is not None:
+        impersonate_str = impersonate_str.strip()
+        if impersonate_str:
+            try:
+                from yt_dlp.networking.impersonate import ImpersonateTarget
+
+                try:
+                    target = ImpersonateTarget.from_str(impersonate_str)  # type: ignore[attr-defined]
+                except Exception:
+                    target = ImpersonateTarget(client=impersonate_str)
+
+                opts["impersonate"] = target
+                logging.getLogger("downloader").debug(
+                    "yt-dlp impersonate enabled: %s (%s)",
+                    impersonate_str,
+                    type(target),
+                )
+            except Exception:
+                # If we cannot build a compatible target object, disable impersonation
+                # instead of breaking all downloads.
+                logging.getLogger("downloader").debug(
+                    "yt-dlp impersonate requested but could not be enabled: %s",
+                    impersonate_str,
+                    exc_info=True,
+                )
 
     return opts
 
