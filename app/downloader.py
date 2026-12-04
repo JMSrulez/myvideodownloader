@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlparse, urlunparse
 
 import os
 import logging
+from urllib.request import Request, urlopen
 
 import yt_dlp
 
@@ -15,7 +16,7 @@ class UnsupportedUrlError(RuntimeError):
     pass
 
 
-Platform = Literal["vimeo", "youtube", "x"]
+Platform = Literal["vimeo", "youtube", "x", "linkedin"]
 
 
 def _coerce_duration_seconds(value: Any) -> int | None:
@@ -52,6 +53,10 @@ def _platform_from_extractor(info: dict[str, Any]) -> Platform | None:
     # X (formerly Twitter)
     if "twitter" in extractor or "twitter" in extractor_key:
         return "x"
+
+    # LinkedIn
+    if "linkedin" in extractor or "linkedin" in extractor_key:
+        return "linkedin"
 
     return None
 
@@ -151,6 +156,44 @@ def normalize_x_url(url: str) -> str:
     return urlunparse(parsed)
 
 
+def _expand_redirects(url: str, *, timeout_seconds: float = 10.0) -> str:
+    """Best-effort URL expansion for short links (e.g. lnkd.in).
+
+    We only need the final URL; urllib follows redirects automatically.
+    """
+
+    req = Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
+        method="GET",
+    )
+
+    with urlopen(req, timeout=timeout_seconds) as resp:  # nosec - controlled URL from user input
+        return resp.geturl()
+
+
+def normalize_linkedin_url(url: str) -> str:
+    """Normalize LinkedIn URLs.
+
+    - Expand lnkd.in short links to their final destination (best effort)
+    """
+
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+
+    if host == "lnkd.in" or host.endswith(".lnkd.in"):
+        try:
+            return _expand_redirects(url)
+        except Exception:
+            # If expansion fails, keep original URL and let yt-dlp try.
+            return url
+
+    return url
+
+
 @dataclass(frozen=True)
 class ProbeResult:
     platform: Platform
@@ -210,6 +253,7 @@ def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
 def _normalize_url(url: str) -> str:
     url = normalize_vimeo_url(url)
     url = normalize_x_url(url)
+    url = normalize_linkedin_url(url)
     return url
 
 
@@ -226,7 +270,7 @@ def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
 
     platform = _platform_from_extractor(info)
     if platform is None:
-        raise UnsupportedUrlError("Only Vimeo, YouTube and X URLs are supported for now")
+        raise UnsupportedUrlError("Only Vimeo, YouTube, X and LinkedIn URLs are supported for now")
 
     return ProbeResult(
         platform=platform,
