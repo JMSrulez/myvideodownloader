@@ -245,6 +245,7 @@ function initYoutube() {
   const selectAllBtn = document.getElementById('yt-select-all');
   const selectNoneBtn = document.getElementById('yt-select-none');
   const playlistFilterSel = document.getElementById('yt-playlist-filter');
+  const selectedCountEl = document.getElementById('yt-selected-count');
 
   let lastProbeUrl = null;
   let lastProbe = null;
@@ -263,9 +264,26 @@ function initYoutube() {
     return urls;
   }
 
+  function updateSelectedCount() {
+    if (!selectedCountEl) return;
+    if (!lastProbe?.is_playlist) {
+      selectedCountEl.textContent = '';
+      return;
+    }
+
+    const total = playlistList.querySelectorAll('input[type="checkbox"]').length;
+    const selected = getSelectedPlaylistUrls().length;
+    if (total === 0) {
+      selectedCountEl.textContent = '';
+      return;
+    }
+    selectedCountEl.textContent = `${selected} / ${total} vidéos sélectionnées`;
+  }
+
   function setAllPlaylistChecks(checked) {
     const inputs = playlistList.querySelectorAll('input[type="checkbox"]');
     for (const cb of inputs) cb.checked = checked;
+    updateSelectedCount();
   }
 
   function renderPlaylist(entries) {
@@ -280,6 +298,7 @@ function initYoutube() {
       cb.type = 'checkbox';
       cb.checked = true;
       cb.dataset.url = e.url;
+      cb.addEventListener('change', updateSelectedCount);
 
       const info = document.createElement('div');
 
@@ -301,6 +320,8 @@ function initYoutube() {
       wrapper.appendChild(info);
       playlistList.appendChild(wrapper);
     }
+
+    updateSelectedCount();
   }
 
   function updateModeUI() {
