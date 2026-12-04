@@ -61,6 +61,25 @@ def _platform_from_extractor(info: dict[str, Any]) -> Platform | None:
     return None
 
 
+def _platform_from_url(url: str) -> Platform | None:
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+
+    if "vimeo.com" in host:
+        return "vimeo"
+
+    if "youtube.com" in host or host == "youtu.be":
+        return "youtube"
+
+    if "twitter.com" in host or "x.com" in host:
+        return "x"
+
+    if "linkedin.com" in host or "lnkd.in" in host:
+        return "linkedin"
+
+    return None
+
+
 def _has_curl_cffi() -> bool:
     try:
         import curl_cffi  # noqa: F401
@@ -268,7 +287,7 @@ def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
     if not isinstance(info, dict):
         raise UnsupportedUrlError("Unsupported URL")
 
-    platform = _platform_from_extractor(info)
+    platform = _platform_from_extractor(info) or _platform_from_url(url)
     if platform is None:
         raise UnsupportedUrlError("Only Vimeo, YouTube, X and LinkedIn URLs are supported for now")
 
