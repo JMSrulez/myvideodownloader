@@ -33,6 +33,14 @@ def _platform_from_extractor(info: dict[str, Any]) -> Platform | None:
     return None
 
 
+def _has_curl_cffi() -> bool:
+    try:
+        import curl_cffi  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
 def _extract_vimeo_id_hash(url: str) -> tuple[str | None, str | None]:
     parsed = urlparse(url)
     host = parsed.netloc.lower()
@@ -83,20 +91,41 @@ def normalize_vimeo_url(url: str) -> str:
     return player
 
 
-def normalize_x_url(url: str) -> str:
-    """Normalize x.com URLs to twitter.com.
+def _extract_x_status_id(url: str) -> str | None:
+    parsed = urlparse(url)
+    path_parts = [p for p in parsed.path.split("/") if p]
 
-    yt-dlp generally supports both, but normalizing reduces edge cases.
+    # /<user>/status/<id>
+    if len(path_parts) >= 3 and path_parts[-2] == "status" and path_parts[-1].isdigit():
+        return path_parts[-1]
+
+    # /i/status/<id>
+    if len(path_parts) >= 3 and path_parts[-2] == "status" and path_parts[-3] == "i" and path_parts[-1].isdigit():
+        return path_parts[-1]
+
+    return None
+
+
+def normalize_x_url(url: str) -> str:
+    """Normalize x.com/twitter.com URLs.
+
+    - Convert x.com to twitter.com
+    - Normalize status URLs to https://twitter.com/i/status/<id>
+      (often more robust than /<user>/status/<id>)
     """
 
     parsed = urlparse(url)
     host = parsed.netloc.lower()
 
     if host == "x.com" or host.endswith(".x.com"):
-        normalized = parsed._replace(netloc=host.replace("x.com", "twitter.com"))
-        return urlunparse(normalized)
+        parsed = parsed._replace(netloc=host.replace("x.com", "twitter.com"))
 
-    return url
+    if parsed.netloc.lower().endswith("twitter.com"):
+        status_id = _extract_x_status_id(urlunparse(parsed))
+        if status_id:
+            parsed = parsed._replace(path=f"/i/status/{status_id}")
+
+    return urlunparse(parsed)
 
 
 @dataclass(frozen=True)
@@ -118,16 +147,16 @@ def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
     if cookies_file:
         opts["cookiefile"] = cookies_file
 
+    # Helps with X/Twitter reliability; only enabled if curl_cffi is installed.
+    if _has_curl_cffi():
+        opts["impersonate"] = "chrome"
+
     return opts
 
 
 def _normalize_url(url: str) -> str:
-    # Vimeo share/unlisted links: use player URL.
     url = normalize_vimeo_url(url)
-
-    # X: normalize to twitter.com.
     url = normalize_x_url(url)
-
     return url
 
 

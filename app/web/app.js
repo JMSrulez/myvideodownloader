@@ -1,23 +1,54 @@
+async function readResponseBody(res) {
+  const text = await res.text();
+  if (!text) return { json: null, text: '' };
+
+  try {
+    return { json: JSON.parse(text), text };
+  } catch {
+    return { json: null, text };
+  }
+}
+
+function errorFromResponse(res, body) {
+  const detail = body?.json?.detail;
+  if (typeof detail === 'string' && detail.trim() !== '') return detail;
+
+  const text = (body?.text || '').trim();
+  if (text) return `${res.status} ${res.statusText}: ${text}`;
+  return `${res.status} ${res.statusText}`;
+}
+
 async function createJob(url) {
   const res = await fetch('/api/jobs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
   });
-  const body = await res.json();
+
+  const body = await readResponseBody(res);
   if (!res.ok) {
-    throw new Error(body.detail || 'Erreur inconnue');
+    throw new Error(errorFromResponse(res, body));
   }
-  return body;
+
+  if (!body.json) {
+    throw new Error('Réponse serveur invalide (non-JSON)');
+  }
+
+  return body.json;
 }
 
 async function getJob(jobId) {
   const res = await fetch(`/api/jobs/${jobId}`);
-  const body = await res.json();
+  const body = await readResponseBody(res);
   if (!res.ok) {
-    throw new Error(body.detail || 'Erreur inconnue');
+    throw new Error(errorFromResponse(res, body));
   }
-  return body;
+
+  if (!body.json) {
+    throw new Error('Réponse serveur invalide (non-JSON)');
+  }
+
+  return body.json;
 }
 
 function formatDuration(seconds) {
