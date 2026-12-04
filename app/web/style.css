@@ -1,103 +1,77 @@
 :root {
-  /* Palette inspired by /static/bg_tokyo.png */
-  --bg0: #06070b;
-  --bg1: #0b1011;
-  --panel: rgba(10, 12, 14, 0.70);
-  --panel2: rgba(8, 10, 12, 0.80);
-  --border: rgba(255, 255, 255, 0.12);
-  --text: rgba(255, 255, 255, 0.92);
-  --muted: rgba(255, 255, 255, 0.62);
-
-  --neon-green: #1cff72;
-  --neon-cyan: #22d3ee;
-  --neon-amber: #ffd24a;
-  --neon-pink: #ff2bd6;
-  --danger: #ff4d6d;
-
-  /* Matrix-ish greens for primary actions */
-  --matrix-0: #062112;
-  --matrix-1: #0a3a1e;
-  --matrix-2: #0f5d2f;
-  --matrix-glow: rgba(28, 255, 114, 0.28);
-  --matrix-glow-strong: rgba(28, 255, 114, 0.44);
-
+  color-scheme: dark;
+  --panel: #0c1918;
+  --panel2: #081312;
+  --border: #2b4840;
+  --text: #ebf5f0;
+  --muted: #acc3bb;
+  --mint: #81f5ac;
+  --cyan: #66d9df;
+  --matrix: #12392a;
+  --matrix-deep: #09241a;
+  --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
   font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
   color: var(--text);
 }
 
 body {
+  --street-tint: rgba(14, 49, 39, 0.24);
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(1200px 700px at 18% 20%, rgba(28, 255, 114, 0.16), transparent 55%),
-    radial-gradient(900px 650px at 78% 30%, rgba(255, 210, 74, 0.11), transparent 60%),
-    radial-gradient(700px 500px at 60% 90%, rgba(34, 211, 238, 0.10), transparent 65%),
-    /* Less dark overlay so the photo stays present */
-    linear-gradient(180deg, rgba(6, 7, 11, 0.62), rgba(6, 7, 11, 0.78)),
-    url('/static/bg_tokyo.png');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-color: #07100f;
 }
 
-/* Subtle scanlines / atmosphere */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.05),
-    rgba(255, 255, 255, 0.05) 1px,
-    transparent 1px,
-    transparent 4px
-  );
-  opacity: 0.06;
-  mix-blend-mode: overlay;
-}
-
-/* Vignette + extra darkening for readability */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
   background:
-    radial-gradient(900px 700px at 50% 40%, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.60)),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.42));
+    radial-gradient(ellipse at 12% 30%, rgba(111, 42, 84, 0.20), transparent 55%),
+    radial-gradient(ellipse at 87% 22%, var(--street-tint), transparent 65%),
+    linear-gradient(180deg, rgba(5, 14, 15, 0.25), rgba(5, 13, 14, 0.65)),
+    url('/static/bg_tokyo.png') center / cover no-repeat;
 }
 
-/* Keep a slightly warmer tint when YouTube tab is active */
 body.youtube-mode {
-  /* Slightly greener tint in YouTube mode */
-  background:
-    radial-gradient(1200px 700px at 18% 20%, rgba(28, 255, 114, 0.20), transparent 55%),
-    radial-gradient(900px 650px at 78% 30%, rgba(255, 210, 74, 0.11), transparent 60%),
-    radial-gradient(700px 500px at 60% 90%, rgba(34, 211, 238, 0.10), transparent 65%),
-    linear-gradient(180deg, rgba(6, 7, 11, 0.60), rgba(6, 7, 11, 0.78)),
-    url('/static/bg_tokyo.png');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  --street-tint: rgba(11, 111, 123, 0.52);
 }
 
 .container {
-  max-width: 760px;
-  margin: 48px auto;
-  padding: 0 16px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(16px, 5vw, 56px) clamp(12px, 3vw, 32px) 48px;
   position: relative;
-  z-index: 1;
 }
 
-h1 {
-  margin: 0 0 10px 0;
-  letter-spacing: 0.6px;
-  text-shadow:
-    0 0 18px rgba(28, 255, 114, 0.14),
-    0 0 24px rgba(255, 210, 74, 0.10);
+.masthead {
+  background: #0b1816;
+  border: 1px solid #426458;
+  box-shadow: 0 0 30px rgba(64, 227, 155, 0.16), 0 16px 42px rgba(0, 0, 0, 0.55);
+}
+
+.masthead h1 {
+  margin: 0;
+}
+
+.masthead img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.console {
+  max-width: 720px;
+  margin: clamp(14px, 3vw, 28px) auto 0;
+  padding: clamp(14px, 3vw, 28px);
+  border: 1px solid var(--border);
+  border-top: 2px solid #528473;
+  background: rgba(7, 17, 16, 0.93);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.46);
+}
+
+body.youtube-mode .console {
+  border-top-color: var(--cyan);
 }
 
 .muted {
@@ -105,144 +79,120 @@ h1 {
 }
 
 form {
-  margin-top: 18px;
+  margin-top: 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
-input {
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  font-size: 16px;
-  color: var(--text);
-  background: rgba(7, 8, 16, 0.40);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
-  outline: none;
+form label {
+  font: 600 0.875rem/1.5 var(--mono);
 }
 
-input:focus {
-  border-color: rgba(28, 255, 114, 0.60);
-  box-shadow:
-    0 0 0 3px rgba(28, 255, 114, 0.18),
-    0 0 24px rgba(28, 255, 114, 0.10);
-}
-
+input:not([type="checkbox"]),
 select {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 4px;
   border: 1px solid var(--border);
+  font: inherit;
   font-size: 16px;
   color: var(--text);
-  background: rgba(7, 8, 16, 0.40);
-  backdrop-filter: blur(6px);
-  outline: none;
+  background: var(--panel2);
 }
 
-select:focus {
-  border-color: rgba(255, 210, 74, 0.55);
-  box-shadow:
-    0 0 0 3px rgba(255, 210, 74, 0.16),
-    0 0 22px rgba(255, 210, 74, 0.10);
+input::placeholder {
+  color: var(--muted);
 }
 
-button {
+input[type="checkbox"] {
+  accent-color: var(--mint);
+}
+
+:is(input, select, button, .link):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+
+:is(button, .link) {
+  --key-fill: var(--matrix);
+  --key-edge: #458263;
+  --key-shape: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
   position: relative;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(28, 255, 114, 0.25);
-  background: linear-gradient(180deg, rgba(10, 58, 30, 0.96), rgba(6, 33, 18, 0.96));
-  color: rgba(240, 255, 246, 0.96);
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  isolation: isolate;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 11px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 600 0.875rem/1.5 var(--mono);
+  letter-spacing: 0.02em;
   cursor: pointer;
-  overflow: hidden;
-  clip-path: polygon(
-    0 10px,
-    10px 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% calc(100% - 10px),
-    calc(100% - 10px) 100%,
-    10px 100%,
-    0 calc(100% - 10px)
-  );
-  box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.58),
-    0 0 0 1px rgba(28, 255, 114, 0.10),
-    0 0 22px var(--matrix-glow);
-  transition:
-    transform 0.10s ease,
-    filter 0.15s ease,
-    box-shadow 0.15s ease,
-    border-color 0.15s ease;
 }
 
-/* Cyber edge / inner border (inspired by the referenced CodePen shape) */
-button::before {
+:is(button, .link)::before,
+:is(button, .link)::after {
   content: '';
   position: absolute;
-  inset: 1px;
+  z-index: -1;
   pointer-events: none;
-  clip-path: inherit;
-  border: 1px solid rgba(28, 255, 114, 0.18);
-  opacity: 0.9;
+  clip-path: var(--key-shape);
 }
 
-/* Shine sweep */
-button::after {
-  content: '';
-  position: absolute;
-  inset: -40% -60%;
-  pointer-events: none;
-  background: linear-gradient(120deg, transparent, rgba(28, 255, 114, 0.22), transparent);
-  transform: translateX(-120%);
-  transition: transform 0.35s ease;
+:is(button, .link)::before {
+  inset: 0;
+  background-color: var(--key-edge);
 }
 
-button:hover {
-  filter: brightness(1.06);
-  border-color: rgba(28, 255, 114, 0.42);
-  box-shadow:
-    0 14px 34px rgba(0, 0, 0, 0.60),
-    0 0 30px var(--matrix-glow-strong);
-  transform: translateY(-1px);
+:is(button, .link)::after {
+  inset: 1px 3px 1px 1px;
+  background: linear-gradient(120deg, transparent 40%, rgba(129, 245, 172, 0.16) 50%, transparent 60%)
+    100% 0 / 300% 100% no-repeat var(--key-fill);
+  transition: background-position 0.35s ease;
 }
 
-button:hover::after {
-  transform: translateX(120%);
+:is(button, .link):hover {
+  --key-edge: var(--mint);
 }
 
-button:active {
-  transform: translateY(0px);
-  filter: brightness(0.98);
+:is(button, .link):hover::after {
+  background-position: 0 0;
 }
 
 .tabs {
-  margin-top: 16px;
   display: flex;
-  gap: 8px;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .tab {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
-  border: 1px solid var(--border);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  --key-fill: var(--panel);
+  --key-edge: var(--border);
+  color: var(--muted);
 }
 
 .tab.active {
-  background: linear-gradient(180deg, rgba(15, 93, 47, 0.96), rgba(6, 33, 18, 0.96));
-  color: rgba(240, 255, 246, 0.96);
-  border-color: rgba(28, 255, 114, 0.32);
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.50),
-    0 0 26px var(--matrix-glow);
+  --key-fill: var(--matrix-deep);
+  --key-edge: var(--mint);
+  color: var(--mint);
+}
+
+.youtube-mode .tab.active {
+  --key-edge: var(--cyan);
+  color: var(--cyan);
+}
+
+form > button[type="submit"] {
+  margin-top: 6px;
 }
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -250,32 +200,31 @@ button:active {
   margin-top: 18px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 4px;
   padding: 14px;
-  backdrop-filter: blur(10px);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.55),
-    0 0 24px rgba(34, 211, 238, 0.06);
 }
 
 .meta {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: min(140px, 35%) minmax(0, 1fr);
   gap: 14px;
   align-items: center;
 }
 
 .thumb {
-  width: 140px;
-  height: 80px;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  box-sizing: border-box;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 .title {
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .progress {
@@ -289,7 +238,7 @@ button:active {
 .bar {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, rgba(28, 255, 114, 1), rgba(255, 210, 74, 1));
+  background: linear-gradient(90deg, #349964, var(--mint), var(--cyan));
   transition: width 0.3s ease;
 }
 
@@ -300,19 +249,9 @@ button:active {
 }
 
 .link {
-  display: inline-block;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
+  --key-fill: var(--matrix-deep);
   text-decoration: none;
-  color: var(--text);
-  background: rgba(7, 8, 16, 0.25);
-  backdrop-filter: blur(8px);
-}
-
-.link:hover {
-  border-color: rgba(28, 255, 114, 0.50);
-  box-shadow: 0 0 18px rgba(28, 255, 114, 0.10);
+  overflow-wrap: anywhere;
 }
 
 .error {
@@ -335,47 +274,52 @@ button:active {
   overflow: auto;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 4px;
   background: var(--panel2);
-  backdrop-filter: blur(10px);
 }
 
 .playlist-item {
   display: grid;
-  grid-template-columns: 22px 1fr;
+  grid-template-columns: 22px minmax(0, 1fr);
   gap: 10px;
   align-items: start;
 }
 
 .playlist-title {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .playlist-sub {
   color: var(--muted);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .playlist-head {
   display: grid;
   gap: 10px;
+  margin-bottom: 10px;
 }
-
-/* (dup) playlist-title kept above */
 
 .playlist-head-title {
-  font-weight: 800;
-  font-size: 22px;
+  font: 600 1rem/1.5 var(--mono);
 }
 
-.pill {
-  padding: 12px 16px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(15, 93, 47, 0.96), rgba(6, 33, 18, 0.96));
-  color: white;
-  font-weight: 800;
+.pill:not(.hidden) {
   display: inline-flex;
   align-items: center;
-  border: 1px solid rgba(28, 255, 114, 0.30);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel2);
+  color: var(--mint);
+  font: 600 0.875rem/1.5 var(--mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(button, .link)::after,
+  .bar {
+    transition: none;
+  }
 }
