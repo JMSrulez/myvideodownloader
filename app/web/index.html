@@ -9,30 +9,87 @@
   <body>
     <main class="container">
       <h1>VideoDownloader</h1>
-      <p class="muted">V1: Vimeo + YouTube + X • MP4 forcé</p>
 
-      <form id="form">
-        <label for="url">URL vidéo</label>
-        <input id="url" name="url" type="url" placeholder="https://..." required />
-        <button id="submit" type="submit">Télécharger</button>
-      </form>
+      <div class="tabs">
+        <button type="button" class="tab active" id="tab-general">Général</button>
+        <button type="button" class="tab" id="tab-youtube">YouTube</button>
+      </div>
 
-      <section id="meta" class="card hidden">
-        <div class="meta">
-          <img id="thumb" class="thumb" alt="" />
-          <div>
-            <div id="title" class="title"></div>
-            <div id="duration" class="muted"></div>
+      <section id="panel-general">
+        <p class="muted">V1: Vimeo + YouTube + X + LinkedIn • MP4 forcé</p>
+
+        <form id="form">
+          <label for="url">URL vidéo</label>
+          <input id="url" name="url" type="url" placeholder="https://..." required />
+          <button id="submit" type="submit">Télécharger</button>
+        </form>
+
+        <section id="meta" class="card hidden">
+          <div class="meta">
+            <img id="thumb" class="thumb" alt="" />
+            <div>
+              <div id="title" class="title"></div>
+              <div id="duration" class="muted"></div>
+            </div>
           </div>
-        </div>
-        <div class="progress">
-          <div id="bar" class="bar"></div>
-        </div>
-        <div id="status" class="muted"></div>
-        <div id="links" class="links"></div>
+          <div class="progress">
+            <div id="bar" class="bar"></div>
+          </div>
+          <div id="status" class="muted"></div>
+          <div id="links" class="links"></div>
+        </section>
+
+        <section id="error" class="error hidden"></section>
       </section>
 
-      <section id="error" class="error hidden"></section>
+      <section id="panel-youtube" class="hidden">
+        <p class="muted">YouTube: MP3 audio, formats natifs, ou chaîne/playlist.</p>
+
+        <form id="yt-form">
+          <label for="yt-url">URL YouTube (vidéo ou chaîne)</label>
+          <input id="yt-url" name="yt-url" type="url" placeholder="https://..." required />
+
+          <div class="row">
+            <button type="button" id="yt-analyze">Analyser</button>
+          </div>
+
+          <label for="yt-mode">Mode</label>
+          <select id="yt-mode" name="yt-mode">
+            <option value="mp4">MP4 (meilleure, forcé)</option>
+            <option value="mp3">MP3 (audio seulement)</option>
+            <option value="native">Natif (choisir format)</option>
+          </select>
+
+          <div id="yt-native-row" class="hidden">
+            <label for="yt-format">Format natif</label>
+            <select id="yt-format" name="yt-format"></select>
+          </div>
+
+          <div id="yt-count-row" class="hidden">
+            <label for="yt-count">Nombre de vidéos (chaîne/playlist)</label>
+            <input id="yt-count" name="yt-count" type="number" min="1" max="50" value="5" />
+          </div>
+
+          <button id="yt-submit" type="submit">Télécharger</button>
+        </form>
+
+        <section id="yt-meta" class="card hidden">
+          <div class="meta">
+            <img id="yt-thumb" class="thumb" alt="" />
+            <div>
+              <div id="yt-title" class="title"></div>
+              <div id="yt-duration" class="muted"></div>
+            </div>
+          </div>
+          <div class="progress">
+            <div id="yt-bar" class="bar"></div>
+          </div>
+          <div id="yt-status" class="muted"></div>
+          <div id="yt-links" class="links"></div>
+        </section>
+
+        <section id="yt-error" class="error hidden"></section>
+      </section>
     </main>
     <script src="/static/app.js"></script>
   </body>

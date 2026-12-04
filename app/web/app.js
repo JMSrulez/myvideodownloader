@@ -18,43 +18,42 @@ function errorFromResponse(res, body) {
   return `${res.status} ${res.statusText}`;
 }
 
-async function createJob(url) {
-  const res = await fetch('/api/jobs', {
+async function apiPostJson(path, payload) {
+  const res = await fetch(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(payload),
   });
-
   const body = await readResponseBody(res);
-  if (!res.ok) {
-    throw new Error(errorFromResponse(res, body));
-  }
-
-  if (!body.json) {
-    throw new Error('Réponse serveur invalide (non-JSON)');
-  }
-
+  if (!res.ok) throw new Error(errorFromResponse(res, body));
+  if (!body.json) throw new Error('Réponse serveur invalide (non-JSON)');
   return body.json;
+}
+
+async function createGenericJob(url) {
+  return apiPostJson('/api/jobs', { url });
+}
+
+async function probeYoutube(url) {
+  return apiPostJson('/api/youtube/probe', { url });
+}
+
+async function createYoutubeJob(payload) {
+  return apiPostJson('/api/youtube/jobs', payload);
 }
 
 async function getJob(jobId) {
   const res = await fetch(`/api/jobs/${jobId}`);
   const body = await readResponseBody(res);
-  if (!res.ok) {
-    throw new Error(errorFromResponse(res, body));
-  }
-
-  if (!body.json) {
-    throw new Error('Réponse serveur invalide (non-JSON)');
-  }
-
+  if (!res.ok) throw new Error(errorFromResponse(res, body));
+  if (!body.json) throw new Error('Réponse serveur invalide (non-JSON)');
   return body.json;
 }
 
 function formatDuration(seconds) {
   if (seconds == null) return '';
   const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
+  const s = Math.floor(seconds % 60);
   return `${m}m ${s}s`;
 }
 
@@ -63,69 +62,80 @@ function setVisible(el, visible) {
   else el.classList.add('hidden');
 }
 
-function setError(msg) {
-  const error = document.getElementById('error');
-  error.textContent = msg;
-  setVisible(error, true);
+function setError(els, msg) {
+  els.error.textContent = msg;
+  setVisible(els.error, true);
 }
 
-function clearError() {
-  const error = document.getElementById('error');
-  error.textContent = '';
-  setVisible(error, false);
+function clearError(els) {
+  els.error.textContent = '';
+  setVisible(els.error, false);
 }
 
-function renderJob(job) {
-  const meta = document.getElementById('meta');
-  setVisible(meta, true);
+function clearLinks(els) {
+  els.links.innerHTML = '';
+}
 
-  const title = document.getElementById('title');
-  const duration = document.getElementById('duration');
-  const thumb = document.getElementById('thumb');
-  const status = document.getElementById('status');
-  const bar = document.getElementById('bar');
-  const links = document.getElementById('links');
+function resetProgress(els) {
+  els.bar.style.width = '0%';
+}
 
-  title.textContent = job.title || '';
-  duration.textContent = job.duration_seconds ? `Durée: ${formatDuration(job.duration_seconds)}` : '';
-  if (job.thumbnail_url) {
-    thumb.src = job.thumbnail_url;
-    thumb.alt = job.title || '';
-    thumb.style.display = 'block';
+function renderMeta(meta, els) {
+  setVisible(els.meta, true);
+  els.title.textContent = meta.title || '';
+  els.duration.textContent = meta.duration_seconds ? `Durée: ${formatDuration(meta.duration_seconds)}` : '';
+  if (meta.thumbnail_url) {
+    els.thumb.src = meta.thumbnail_url;
+    els.thumb.alt = meta.title || '';
+    els.thumb.style.display = 'block';
   } else {
-    thumb.style.display = 'none';
+    els.thumb.style.display = 'none';
+  }
+}
+
+function renderJob(job, els) {
+  setVisible(els.meta, true);
+
+  els.title.textContent = job.title || '';
+  els.duration.textContent = job.duration_seconds ? `Durée: ${formatDuration(job.duration_seconds)}` : '';
+  if (job.thumbnail_url) {
+    els.thumb.src = job.thumbnail_url;
+    els.thumb.alt = job.title || '';
+    els.thumb.style.display = 'block';
+  } else {
+    els.thumb.style.display = 'none';
   }
 
   const stage = job.progress?.stage || job.status;
-  status.textContent = `Statut: ${job.status} (${stage})`;
+  els.status.textContent = `Statut: ${job.status} (${stage})`;
 
   const percent = job.progress?.percent;
   if (percent != null) {
-    bar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    els.bar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
   } else {
-    bar.style.width = job.status === 'finished' ? '100%' : '8%';
+    els.bar.style.width = job.status === 'finished' ? '100%' : '8%';
   }
 
-  links.innerHTML = '';
+  els.links.innerHTML = '';
   if (job.status === 'finished' && Array.isArray(job.outputs)) {
     for (const out of job.outputs) {
       const a = document.createElement('a');
       a.href = `/api/jobs/${job.id}/download?file=${encodeURIComponent(out.filename)}`;
       a.textContent = `Télécharger: ${out.filename}`;
       a.className = 'link';
-      links.appendChild(a);
+      els.links.appendChild(a);
     }
   }
 
   if (job.status === 'failed') {
-    setError(job.error || 'Échec du téléchargement');
+    setError(els, job.error || 'Échec du téléchargement');
   }
 }
 
-async function pollJob(jobId) {
+async function pollJob(jobId, els) {
   while (true) {
     const job = await getJob(jobId);
-    renderJob(job);
+    renderJob(job, els);
     if (job.status === 'finished' || job.status === 'failed' || job.status === 'expired') {
       return;
     }
@@ -133,21 +143,189 @@ async function pollJob(jobId) {
   }
 }
 
-document.getElementById('form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  clearError();
+function buildGeneralEls() {
+  return {
+    meta: document.getElementById('meta'),
+    title: document.getElementById('title'),
+    duration: document.getElementById('duration'),
+    thumb: document.getElementById('thumb'),
+    status: document.getElementById('status'),
+    bar: document.getElementById('bar'),
+    links: document.getElementById('links'),
+    error: document.getElementById('error'),
+  };
+}
 
-  const url = document.getElementById('url').value.trim();
-  if (!url) return;
+function buildYoutubeEls() {
+  return {
+    meta: document.getElementById('yt-meta'),
+    title: document.getElementById('yt-title'),
+    duration: document.getElementById('yt-duration'),
+    thumb: document.getElementById('yt-thumb'),
+    status: document.getElementById('yt-status'),
+    bar: document.getElementById('yt-bar'),
+    links: document.getElementById('yt-links'),
+    error: document.getElementById('yt-error'),
+  };
+}
 
-  document.getElementById('links').innerHTML = '';
-  document.getElementById('bar').style.width = '0%';
+function initTabs() {
+  const tabGeneral = document.getElementById('tab-general');
+  const tabYoutube = document.getElementById('tab-youtube');
+  const panelGeneral = document.getElementById('panel-general');
+  const panelYoutube = document.getElementById('panel-youtube');
 
-  try {
-    const job = await createJob(url);
-    renderJob(job);
-    await pollJob(job.id);
-  } catch (err) {
-    setError(err.message || String(err));
+  function activate(which) {
+    const isGeneral = which === 'general';
+    tabGeneral.classList.toggle('active', isGeneral);
+    tabYoutube.classList.toggle('active', !isGeneral);
+    setVisible(panelGeneral, isGeneral);
+    setVisible(panelYoutube, !isGeneral);
   }
-});
+
+  tabGeneral.addEventListener('click', () => activate('general'));
+  tabYoutube.addEventListener('click', () => activate('youtube'));
+}
+
+function formatLabel(f) {
+  const parts = [];
+  parts.push(f.format_id);
+  if (f.ext) parts.push(f.ext);
+  if (f.resolution) parts.push(f.resolution);
+  if (f.fps) parts.push(`${f.fps}fps`);
+  if (f.vcodec && f.vcodec !== 'none') parts.push(f.vcodec);
+  if (f.acodec && f.acodec !== 'none') parts.push(f.acodec);
+  if (f.format_note) parts.push(f.format_note);
+  return parts.join(' • ');
+}
+
+function initGeneral() {
+  const els = buildGeneralEls();
+  const form = document.getElementById('form');
+  const urlInput = document.getElementById('url');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearError(els);
+    clearLinks(els);
+    resetProgress(els);
+
+    const url = urlInput.value.trim();
+    if (!url) return;
+
+    try {
+      const job = await createGenericJob(url);
+      renderJob(job, els);
+      await pollJob(job.id, els);
+    } catch (err) {
+      setError(els, err.message || String(err));
+    }
+  });
+}
+
+function initYoutube() {
+  const els = buildYoutubeEls();
+
+  const form = document.getElementById('yt-form');
+  const urlInput = document.getElementById('yt-url');
+  const analyzeBtn = document.getElementById('yt-analyze');
+  const modeSel = document.getElementById('yt-mode');
+  const nativeRow = document.getElementById('yt-native-row');
+  const formatSel = document.getElementById('yt-format');
+  const countRow = document.getElementById('yt-count-row');
+  const countInput = document.getElementById('yt-count');
+
+  let lastProbeUrl = null;
+  let lastProbe = null;
+
+  function updateModeUI() {
+    setVisible(nativeRow, modeSel.value === 'native');
+  }
+
+  function updatePlaylistUI() {
+    setVisible(countRow, !!lastProbe?.is_playlist);
+  }
+
+  async function doProbe() {
+    const url = urlInput.value.trim();
+    if (!url) return null;
+
+    if (lastProbe && lastProbeUrl === url) return lastProbe;
+
+    clearError(els);
+    const probe = await probeYoutube(url);
+    lastProbeUrl = url;
+    lastProbe = probe;
+
+    renderMeta(probe, els);
+    clearLinks(els);
+    resetProgress(els);
+
+    // Populate formats (video URLs only)
+    formatSel.innerHTML = '';
+    if (Array.isArray(probe.formats)) {
+      for (const f of probe.formats) {
+        const opt = document.createElement('option');
+        opt.value = f.format_id;
+        opt.textContent = formatLabel(f);
+        formatSel.appendChild(opt);
+      }
+    }
+
+    updatePlaylistUI();
+    updateModeUI();
+    return probe;
+  }
+
+  analyzeBtn.addEventListener('click', async () => {
+    try {
+      await doProbe();
+    } catch (err) {
+      setError(els, err.message || String(err));
+    }
+  });
+
+  modeSel.addEventListener('change', updateModeUI);
+  updateModeUI();
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearError(els);
+    clearLinks(els);
+    resetProgress(els);
+
+    const url = urlInput.value.trim();
+    if (!url) return;
+
+    try {
+      const probe = await doProbe();
+      if (!probe) return;
+
+      const payload = {
+        url,
+        mode: modeSel.value,
+        format: null,
+        max_videos: null,
+      };
+
+      if (payload.mode === 'native') {
+        payload.format = formatSel.value || null;
+      }
+      if (probe.is_playlist) {
+        const n = parseInt(countInput.value, 10);
+        if (!Number.isNaN(n) && n > 0) payload.max_videos = n;
+      }
+
+      const job = await createYoutubeJob(payload);
+      renderJob(job, els);
+      await pollJob(job.id, els);
+    } catch (err) {
+      setError(els, err.message || String(err));
+    }
+  });
+}
+
+initTabs();
+initGeneral();
+initYoutube();
+

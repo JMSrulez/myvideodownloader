@@ -11,8 +11,8 @@ from typing import Any
 
 from yt_dlp.utils import DownloadError
 
-from .downloader import UnsupportedUrlError, download_best_to_mp4, probe_url
-from .models import JobInfo, JobOutput, JobProgress
+from .downloader import UnsupportedUrlError, download_best_to_mp4, download_youtube, probe_url, probe_youtube_url
+from .models import JobInfo, JobOutput, JobProgress, Platform
 
 
 def _utcnow() -> datetime:
@@ -55,6 +55,7 @@ def _human_yt_dlp_error(e: DownloadError) -> str:
 class _Job:
     id: str
     url: str
+    platform: Platform | None = None
     created_at: datetime
     status: str = "queued"
     started_at: datetime | None = None
@@ -66,6 +67,11 @@ class _Job:
     thumbnail_url: str | None = None
     extractor: str | None = None
 
+    # YouTube-only options
+    youtube_mode: str | None = None
+    youtube_format: str | None = None
+    youtube_max_videos: int | None = None
+
     progress: JobProgress | None = None
     outputs: list[JobOutput] = field(default_factory=list)
 
@@ -74,6 +80,7 @@ class _Job:
             id=self.id,
             url=self.url,
             status=self.status,  # type: ignore[arg-type]
+            platform=self.platform,
             created_at=self.created_at,
             started_at=self.started_at,
             finished_at=self.finished_at,
@@ -121,10 +128,44 @@ class JobStore:
             raise UnsupportedUrlError(_human_yt_dlp_error(e)) from e
 
         job = _Job(id=job_id, url=url, created_at=_utcnow())
+        job.platform = probe.platform
         job.title = probe.title
         job.duration_seconds = probe.duration_seconds
         job.thumbnail_url = probe.thumbnail_url
         job.extractor = probe.extractor
+        job.progress = JobProgress(stage="queued")
+
+        async with self._lock:
+            self._jobs[job_id] = job
+
+        asyncio.create_task(self._run_job(job_id))
+        return job
+
+    async def create_youtube_job(
+        self,
+        *,
+        job_id: str,
+        url: str,
+        mode: str,
+        format_selector: str | None,
+        max_videos: int | None,
+    ) -> _Job:
+        try:
+            probe = await asyncio.to_thread(probe_youtube_url, url, cookies_file=self._cookies_file)
+        except UnsupportedUrlError:
+            raise
+        except DownloadError as e:
+            raise UnsupportedUrlError(_human_yt_dlp_error(e)) from e
+
+        job = _Job(id=job_id, url=url, created_at=_utcnow())
+        job.platform = "youtube"
+        job.title = probe.title
+        job.duration_seconds = probe.duration_seconds
+        job.thumbnail_url = probe.thumbnail_url
+        job.extractor = probe.extractor
+        job.youtube_mode = mode
+        job.youtube_format = format_selector
+        job.youtube_max_videos = max_videos
         job.progress = JobProgress(stage="queued")
 
         async with self._lock:
@@ -246,13 +287,25 @@ class JobStore:
                 loop.call_soon_threadsafe(asyncio.create_task, self._set_progress(job_id, progress))
 
             try:
-                await asyncio.to_thread(
-                    download_best_to_mp4,
-                    url=job.url,
-                    job_dir=job_dir,
-                    progress_cb=hook,
-                    cookies_file=self._cookies_file,
-                )
+                if job.platform == "youtube" and job.youtube_mode:
+                    await asyncio.to_thread(
+                        download_youtube,
+                        url=job.url,
+                        job_dir=job_dir,
+                        progress_cb=hook,
+                        mode=job.youtube_mode,
+                        format_selector=job.youtube_format,
+                        max_videos=job.youtube_max_videos,
+                        cookies_file=self._cookies_file,
+                    )
+                else:
+                    await asyncio.to_thread(
+                        download_best_to_mp4,
+                        url=job.url,
+                        job_dir=job_dir,
+                        progress_cb=hook,
+                        cookies_file=self._cookies_file,
+                    )
                 outputs = await self.list_outputs(job_id)
                 async with self._lock:
                     job = self._jobs.get(job_id)

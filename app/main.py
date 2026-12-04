@@ -10,9 +10,16 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .downloader import UnsupportedUrlError
+from .downloader import UnsupportedUrlError, probe_youtube_url
 from .job_store import JobStore
-from .models import CreateJobRequest, JobInfo
+from .models import (
+    CreateJobRequest,
+    CreateYoutubeJobRequest,
+    JobInfo,
+    YoutubeFormat,
+    YoutubeProbeRequest,
+    YoutubeProbeResponse,
+)
 from .settings import get_settings
 
 
@@ -84,6 +91,67 @@ async def create_job(payload: CreateJobRequest) -> JobInfo:
     except Exception:
         # This is an actual server error: keep it visible in logs.
         log.exception("create_job failed", extra={"job_id": job_id, "url": url})
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+    return job.as_model()
+
+
+@app.post("/api/youtube/probe", response_model=YoutubeProbeResponse)
+async def youtube_probe(payload: YoutubeProbeRequest) -> YoutubeProbeResponse:
+    url = str(payload.url)
+
+    try:
+        probe = await asyncio.to_thread(probe_youtube_url, url, cookies_file=settings.yt_dlp_cookies_file)
+    except UnsupportedUrlError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        log.exception("youtube_probe failed", extra={"url": url})
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+    return YoutubeProbeResponse(
+        is_playlist=probe.is_playlist,
+        title=probe.title,
+        duration_seconds=probe.duration_seconds,
+        thumbnail_url=probe.thumbnail_url,
+        extractor=probe.extractor,
+        formats=[
+            YoutubeFormat(
+                format_id=f.format_id,
+                ext=f.ext,
+                resolution=f.resolution,
+                fps=f.fps,
+                vcodec=f.vcodec,
+                acodec=f.acodec,
+                filesize=f.filesize,
+                tbr=f.tbr,
+                format_note=f.format_note,
+            )
+            for f in probe.formats
+        ],
+    )
+
+
+@app.post("/api/youtube/jobs", response_model=JobInfo)
+async def create_youtube_job(payload: CreateYoutubeJobRequest) -> JobInfo:
+    job_id = uuid.uuid4().hex
+    url = str(payload.url)
+
+    if payload.mode == "native" and not payload.format:
+        raise HTTPException(status_code=400, detail="Missing format for native mode")
+
+    try:
+        job = await job_store.create_youtube_job(
+            job_id=job_id,
+            url=url,
+            mode=payload.mode,
+            format_selector=payload.format,
+            max_videos=payload.max_videos,
+        )
+    except UnsupportedUrlError as e:
+        log.warning("create_youtube_job rejected", extra={"job_id": job_id, "url": url, "error": str(e)})
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        log.exception("create_youtube_job failed", extra={"job_id": job_id, "url": url})
         raise HTTPException(status_code=500, detail="Internal server error")
 
     return job.as_model()

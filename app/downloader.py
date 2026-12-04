@@ -222,6 +222,29 @@ class ProbeResult:
     extractor: str | None
 
 
+@dataclass(frozen=True)
+class YoutubeFormatInfo:
+    format_id: str
+    ext: str | None
+    resolution: str | None
+    fps: float | None
+    vcodec: str | None
+    acodec: str | None
+    filesize: int | None
+    tbr: float | None
+    format_note: str | None
+
+
+@dataclass(frozen=True)
+class YoutubeProbeResult:
+    is_playlist: bool
+    title: str | None
+    duration_seconds: int | None
+    thumbnail_url: str | None
+    extractor: str | None
+    formats: list[YoutubeFormatInfo]
+
+
 def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
     opts: dict[str, Any] = {
         "quiet": True,
@@ -300,6 +323,92 @@ def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
     )
 
 
+def probe_youtube_url(url: str, *, cookies_file: str | None = None) -> YoutubeProbeResult:
+    """Probe a YouTube URL.
+
+    - For single videos: returns available formats.
+    - For playlists/channels: returns metadata (formats empty).
+    """
+
+    url = _normalize_url(url)
+    opts = _base_ydl_opts(cookies_file=cookies_file)
+
+    # Step 1: quick check for playlist/channel without enumerating everything.
+    quick_opts = {
+        **opts,
+        "noplaylist": False,
+        "playlistend": 1,
+        "extract_flat": "in_playlist",
+    }
+
+    with yt_dlp.YoutubeDL(quick_opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+
+    if not isinstance(info, dict):
+        raise UnsupportedUrlError("Unsupported URL")
+
+    extractor = info.get("extractor")
+    is_playlist = info.get("_type") == "playlist"
+
+    if is_playlist:
+        return YoutubeProbeResult(
+            is_playlist=True,
+            title=info.get("title"),
+            duration_seconds=None,
+            thumbnail_url=info.get("thumbnail"),
+            extractor=extractor,
+            formats=[],
+        )
+
+    # Step 2: full extraction to get formats for a single video.
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info2 = ydl.extract_info(url, download=False)
+
+    if not isinstance(info2, dict):
+        raise UnsupportedUrlError("Unsupported URL")
+
+    formats: list[YoutubeFormatInfo] = []
+    for f in info2.get("formats") or []:
+        if not isinstance(f, dict):
+            continue
+        format_id = f.get("format_id")
+        if not format_id:
+            continue
+
+        resolution = f.get("resolution")
+        if not resolution:
+            # Build a readable resolution (e.g. 1920x1080 or 1080p)
+            height = f.get("height")
+            width = f.get("width")
+            if isinstance(width, int) and isinstance(height, int):
+                resolution = f"{width}x{height}"
+            elif isinstance(height, int):
+                resolution = f"{height}p"
+
+        formats.append(
+            YoutubeFormatInfo(
+                format_id=str(format_id),
+                ext=f.get("ext"),
+                resolution=resolution,
+                fps=f.get("fps") if isinstance(f.get("fps"), (int, float)) else None,
+                vcodec=f.get("vcodec"),
+                acodec=f.get("acodec"),
+                filesize=f.get("filesize") if isinstance(f.get("filesize"), int) else None,
+                tbr=f.get("tbr") if isinstance(f.get("tbr"), (int, float)) else None,
+                format_note=f.get("format_note"),
+            )
+        )
+
+    return YoutubeProbeResult(
+        is_playlist=False,
+        title=info2.get("title"),
+        duration_seconds=_coerce_duration_seconds(info2.get("duration")),
+        thumbnail_url=info2.get("thumbnail"),
+        extractor=info2.get("extractor") or extractor,
+        formats=formats,
+    )
+
+
 ProgressCallback = Callable[[dict[str, Any]], None]
 
 
@@ -309,6 +418,8 @@ def download_best_to_mp4(
     job_dir: Path,
     progress_cb: ProgressCallback,
     cookies_file: str | None = None,
+    outtmpl: str | None = None,
+    extra_ydl_opts: dict[str, Any] | None = None,
 ) -> None:
     url = _normalize_url(url)
 
@@ -322,6 +433,8 @@ def download_best_to_mp4(
             progress_cb=progress_cb,
             mode="remux",
             cookies_file=cookies_file,
+            outtmpl=outtmpl,
+            extra_ydl_opts=extra_ydl_opts,
         )
         return
     except Exception:
@@ -332,6 +445,8 @@ def download_best_to_mp4(
             progress_cb=progress_cb,
             mode="recode",
             cookies_file=cookies_file,
+            outtmpl=outtmpl,
+            extra_ydl_opts=extra_ydl_opts,
         )
 
 
@@ -342,8 +457,10 @@ def _download(
     progress_cb: ProgressCallback,
     mode: str,
     cookies_file: str | None,
+    outtmpl: str | None,
+    extra_ydl_opts: dict[str, Any] | None,
 ) -> None:
-    outtmpl = str(job_dir / "download.%(ext)s")
+    outtmpl = outtmpl or str(job_dir / "download.%(ext)s")
 
     ydl_opts = _base_ydl_opts(cookies_file=cookies_file)
     ydl_opts.update(
@@ -358,12 +475,93 @@ def _download(
         }
     )
 
+    if extra_ydl_opts:
+        ydl_opts.update(extra_ydl_opts)
+
     if mode == "remux":
         ydl_opts["remuxvideo"] = "mp4"
     elif mode == "recode":
         ydl_opts["recodevideo"] = "mp4"
     else:
         raise ValueError(f"Unknown mode: {mode}")
+
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        ydl.download([url])
+
+
+def download_youtube(
+    *,
+    url: str,
+    job_dir: Path,
+    progress_cb: ProgressCallback,
+    mode: str,
+    format_selector: str | None = None,
+    max_videos: int | None = None,
+    cookies_file: str | None = None,
+) -> None:
+    """Download from YouTube with extra options.
+
+    mode:
+      - "mp4": best quality, forced MP4 (remux then recode fallback)
+      - "mp3": audio-only MP3
+      - "native": download using the selected yt-dlp format selector
+    """
+
+    url = _normalize_url(url)
+    job_dir.mkdir(parents=True, exist_ok=True)
+
+    is_playlist = max_videos is not None and max_videos > 1
+
+    if is_playlist:
+        outtmpl = str(job_dir / "%(playlist_index)02d-%(id)s-%(title).80s.%(ext)s")
+        playlist_opts: dict[str, Any] = {
+            "noplaylist": False,
+            "playlistend": max_videos,
+        }
+    else:
+        outtmpl = str(job_dir / "%(id)s-%(title).100s.%(ext)s")
+        playlist_opts = {
+            "noplaylist": True,
+        }
+
+    if mode == "mp4":
+        download_best_to_mp4(
+            url=url,
+            job_dir=job_dir,
+            progress_cb=progress_cb,
+            cookies_file=cookies_file,
+            outtmpl=outtmpl,
+            extra_ydl_opts=playlist_opts,
+        )
+        return
+
+    ydl_opts = _base_ydl_opts(cookies_file=cookies_file)
+    ydl_opts.update(
+        {
+            "outtmpl": {"default": outtmpl},
+            "progress_hooks": [progress_cb],
+            "concurrent_fragment_downloads": 4,
+            "retries": 3,
+            "fragment_retries": 3,
+            **playlist_opts,
+        }
+    )
+
+    if mode == "mp3":
+        ydl_opts["format"] = "bestaudio/best"
+        ydl_opts["postprocessors"] = [
+            {
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "mp3",
+                "preferredquality": "0",
+            }
+        ]
+    elif mode == "native":
+        if not format_selector:
+            format_selector = "bv*+ba/b"
+        ydl_opts["format"] = format_selector
+    else:
+        raise ValueError(f"Unknown youtube mode: {mode}")
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.download([url])
