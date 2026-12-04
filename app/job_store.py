@@ -33,12 +33,20 @@ def _human_yt_dlp_error(e: DownloadError) -> str:
     # yt-dlp wraps most messages as: "ERROR: ..."
     msg = str(e)
     msg = msg.replace("ERROR: ", "").strip()
+    msg_lower = msg.lower()
 
-    if "only works when logged-in" in msg.lower():
+    if "only works when logged-in" in msg_lower:
         return (
             "Vimeo demande une session connectée pour cette vidéo. "
             "Exporte tes cookies (format Netscape) et monte-les dans le conteneur, puis définis YTDLP_COOKIES_FILE."
         )
+
+    if "twitter" in msg_lower or "x.com" in msg_lower:
+        if "login" in msg_lower or "account" in msg_lower or "cookies" in msg_lower:
+            return (
+                "X/Twitter demande une session connectée pour ce post. "
+                "Exporte tes cookies (format Netscape) et monte-les dans le conteneur, puis définis YTDLP_COOKIES_FILE."
+            )
 
     return msg or "yt-dlp error"
 

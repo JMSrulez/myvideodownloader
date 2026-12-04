@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Literal
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlunparse
 
 import yt_dlp
 
@@ -12,7 +12,7 @@ class UnsupportedUrlError(RuntimeError):
     pass
 
 
-Platform = Literal["vimeo", "youtube"]
+Platform = Literal["vimeo", "youtube", "x"]
 
 
 def _platform_from_extractor(info: dict[str, Any]) -> Platform | None:
@@ -25,6 +25,10 @@ def _platform_from_extractor(info: dict[str, Any]) -> Platform | None:
     # Covers youtube, youtube:tab, youtube:shorts, etc.
     if "youtube" in extractor or "youtube" in extractor_key:
         return "youtube"
+
+    # X (formerly Twitter)
+    if "twitter" in extractor or "twitter" in extractor_key:
+        return "x"
 
     return None
 
@@ -79,6 +83,22 @@ def normalize_vimeo_url(url: str) -> str:
     return player
 
 
+def normalize_x_url(url: str) -> str:
+    """Normalize x.com URLs to twitter.com.
+
+    yt-dlp generally supports both, but normalizing reduces edge cases.
+    """
+
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+
+    if host == "x.com" or host.endswith(".x.com"):
+        normalized = parsed._replace(netloc=host.replace("x.com", "twitter.com"))
+        return urlunparse(normalized)
+
+    return url
+
+
 @dataclass(frozen=True)
 class ProbeResult:
     platform: Platform
@@ -102,8 +122,13 @@ def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
 
 
 def _normalize_url(url: str) -> str:
-    # Currently only Vimeo needs special normalization.
-    return normalize_vimeo_url(url)
+    # Vimeo share/unlisted links: use player URL.
+    url = normalize_vimeo_url(url)
+
+    # X: normalize to twitter.com.
+    url = normalize_x_url(url)
+
+    return url
 
 
 def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
@@ -119,7 +144,7 @@ def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
 
     platform = _platform_from_extractor(info)
     if platform is None:
-        raise UnsupportedUrlError("Only Vimeo and YouTube URLs are supported for now")
+        raise UnsupportedUrlError("Only Vimeo, YouTube and X URLs are supported for now")
 
     return ProbeResult(
         platform=platform,

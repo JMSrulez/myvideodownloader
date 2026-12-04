@@ -21,6 +21,8 @@ Some videos require a logged-in session even if they look "public".
 The app normalizes Vimeo share links to the player URL (e.g. `player.vimeo.com/...`) automatically,
 which fixes many "login required" errors.
 
+For X, the app normalizes `x.com` links to `twitter.com`.
+
 If you see errors asking to login, export browser cookies in Netscape format (common tools: "Get cookies.txt" extension),
 then mount them into the container and set `YTDLP_COOKIES_FILE`.
 
@@ -32,6 +34,6 @@ Example (create `cookies/cookies.txt` locally):
 
 ## Notes
 
-- V1: Vimeo + YouTube.
+- V1: Vimeo + YouTube + X.
 - MP4 is forced: first try remux to MP4, otherwise recode to MP4.
 - Files are stored under `/data` in the container and deleted after the TTL.
