@@ -151,6 +151,16 @@ async def youtube_list(payload: YoutubeListRequest) -> YoutubeListResponse:
         log.exception("youtube_list failed", extra={"url": url})
         raise HTTPException(status_code=500, detail="Internal server error")
 
+    log.info(
+        "youtube_list ok",
+        extra={
+            "url": url,
+            "filter": payload.filter,
+            "limit": payload.limit,
+            "count": len(entries),
+        },
+    )
+
     return YoutubeListResponse(
         entries=[
             {

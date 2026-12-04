@@ -418,7 +418,16 @@ function initYoutube() {
   if (playlistFilterSel) {
     playlistFilterSel.addEventListener('change', async () => {
       try {
-        await refreshPlaylistList();
+        const url = urlInput.value.trim();
+        if (!url) return;
+
+        // If we already probed this URL and it's a playlist/channel, just refresh the list.
+        // Otherwise probe first (useful when changing filter before the first analysis).
+        if (lastProbe && lastProbeUrl === url && lastProbe.is_playlist) {
+          await refreshPlaylistList();
+        } else {
+          await doProbe();
+        }
       } catch (err) {
         setError(els, err.message || String(err));
       }

@@ -476,7 +476,8 @@ def list_youtube_entries(
         effective_limit = limit or 10
         scan_limit = max(effective_limit, 10)
     else:
-        effective_limit = limit or 200
+        # Keep UI manageable by default when filtering by time.
+        effective_limit = limit or 50
         scan_limit = max(effective_limit, 200)
         scan_limit = min(scan_limit, 2000)
 
@@ -499,6 +500,26 @@ def list_youtube_entries(
     entries = info.get("entries")
     if not isinstance(entries, list):
         return []
+
+    # Some yt-dlp extracts do not provide upload_date/timestamp when extract_flat is enabled.
+    # If we're trying to filter by time and no date info is available, fall back to a
+    # non-flat extraction (still skip download) for a limited number of entries.
+    if days is not None:
+        has_dates = False
+        for e in entries:
+            if not isinstance(e, dict):
+                continue
+            if e.get("upload_date") is not None or e.get("timestamp") is not None:
+                has_dates = True
+                break
+
+        if not has_dates:
+            opts2 = dict(opts)
+            opts2.pop("extract_flat", None)
+            with yt_dlp.YoutubeDL(opts2) as ydl:
+                info2 = ydl.extract_info(url, download=False)
+            if isinstance(info2, dict) and isinstance(info2.get("entries"), list):
+                entries = info2["entries"]
 
     cutoff_date: int | None = None
     cutoff_ts: int | None = None
