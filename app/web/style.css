@@ -181,6 +181,10 @@ button {
 }
 
 .playlist-title {
+  font-weight: 600;
+}
+
+.playlist-head-title {
   font-weight: 800;
   font-size: 22px;
 }
