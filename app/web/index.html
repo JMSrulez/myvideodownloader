@@ -49,16 +49,16 @@
           <label for="yt-url">URL YouTube (vidéo ou chaîne)</label>
           <input id="yt-url" name="yt-url" type="url" placeholder="https://..." required />
 
-          <label for="yt-playlist-filter">Filtre (chaîne/playlist)</label>
+          <label for="yt-playlist-filter">Nombre de vidéos (chaîne/playlist)</label>
           <div class="row">
             <button type="button" id="yt-analyze">Analyser</button>
             <select id="yt-playlist-filter" name="yt-playlist-filter">
-              <option value="last10" selected>10 dernières (défaut)</option>
-              <option value="24h">Dernières 24h</option>
-              <option value="7d">7 jours</option>
-              <option value="1m">1 mois</option>
-              <option value="6m">6 mois</option>
-              <option value="1y">1 an</option>
+              <option value="5">5</option>
+              <option value="10" selected>10 (défaut)</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="500">500</option>
+              <option value="1000">1000</option>
             </select>
           </div>
 

@@ -38,7 +38,7 @@ async function probeYoutube(url) {
   return apiPostJson('/api/youtube/probe', { url });
 }
 
-async function listYoutube(url, filter = 'last10', limit = null) {
+async function listYoutube(url, filter = '10', limit = null) {
   return apiPostJson('/api/youtube/list', { url, filter, limit });
 }
 
@@ -330,8 +330,8 @@ function initYoutube() {
     updatePlaylistUI();
     updateModeUI();
 
-    const filter = playlistFilterSel?.value || 'last10';
-    els.status.textContent = `Chaîne/playlist détectée — listage (${filter})…`;
+    const filter = playlistFilterSel?.value || '10';
+    els.status.textContent = `Chaîne/playlist détectée — listage (${filter} vidéos)…`;
     playlistList.innerHTML = '<div class="muted">Listage en cours…</div>';
 
     try {

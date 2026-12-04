@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal
 from urllib.parse import parse_qs, urlparse, urlunparse
@@ -455,31 +454,21 @@ def _normalize_youtube_channel_videos_url(url: str) -> str:
 def list_youtube_entries(
     url: str,
     *,
-    filter: str = "last10",
+    filter: str = "10",
     limit: int | None = None,
     cookies_file: str | None = None,
 ) -> list[YoutubeListResultEntry]:
     url = _normalize_url(url)
     url = _normalize_youtube_channel_videos_url(url)
 
-    filter_to_days: dict[str, int | None] = {
-        "last10": None,
-        "24h": 1,
-        "7d": 7,
-        "1m": 30,
-        "6m": 182,
-        "1y": 365,
-    }
+    try:
+        preset = int(filter)
+    except Exception:
+        preset = 10
 
-    days = filter_to_days.get(filter)
-    if days is None:
-        effective_limit = limit or 10
-        scan_limit = max(effective_limit, 10)
-    else:
-        # Keep UI manageable by default when filtering by time.
-        effective_limit = limit or 50
-        scan_limit = max(effective_limit, 200)
-        scan_limit = min(scan_limit, 2000)
+    effective_limit = limit or preset
+    effective_limit = max(1, min(int(effective_limit), 2000))
+    scan_limit = effective_limit
 
     opts = _base_ydl_opts(cookies_file=cookies_file)
     opts.update(
@@ -501,52 +490,10 @@ def list_youtube_entries(
     if not isinstance(entries, list):
         return []
 
-    # Some yt-dlp extracts do not provide upload_date/timestamp when extract_flat is enabled.
-    # If we're trying to filter by time and no date info is available, fall back to a
-    # non-flat extraction (still skip download) for a limited number of entries.
-    if days is not None:
-        has_dates = False
-        for e in entries:
-            if not isinstance(e, dict):
-                continue
-            if e.get("upload_date") is not None or e.get("timestamp") is not None:
-                has_dates = True
-                break
-
-        if not has_dates:
-            opts2 = dict(opts)
-            opts2.pop("extract_flat", None)
-            with yt_dlp.YoutubeDL(opts2) as ydl:
-                info2 = ydl.extract_info(url, download=False)
-            if isinstance(info2, dict) and isinstance(info2.get("entries"), list):
-                entries = info2["entries"]
-
-    cutoff_date: int | None = None
-    cutoff_ts: int | None = None
-    if days is not None:
-        now = datetime.now(timezone.utc)
-        cutoff = now - timedelta(days=days)
-        cutoff_ts = int(cutoff.timestamp())
-        cutoff_date = int(cutoff.strftime("%Y%m%d"))
-
     results: list[YoutubeListResultEntry] = []
     for e in entries:
         if not isinstance(e, dict):
             continue
-
-        if cutoff_date is not None:
-            upload_date = e.get("upload_date")
-            ts = e.get("timestamp")
-
-            if isinstance(upload_date, str) and upload_date.isdigit() and len(upload_date) == 8:
-                try:
-                    if int(upload_date) < cutoff_date:
-                        continue
-                except Exception:
-                    pass
-            elif isinstance(ts, (int, float)) and cutoff_ts is not None:
-                if int(ts) < cutoff_ts:
-                    continue
 
         vid_id = e.get("id") or e.get("url")
         if not vid_id or not isinstance(vid_id, str):
