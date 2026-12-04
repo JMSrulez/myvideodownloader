@@ -10,13 +10,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .downloader import UnsupportedUrlError, probe_youtube_url
+from .downloader import UnsupportedUrlError, list_youtube_entries, probe_youtube_url
 from .job_store import JobStore
 from .models import (
     CreateJobRequest,
     CreateYoutubeJobRequest,
     JobInfo,
     YoutubeFormat,
+    YoutubeListRequest,
+    YoutubeListResponse,
     YoutubeProbeRequest,
     YoutubeProbeResponse,
 )
@@ -131,6 +133,37 @@ async def youtube_probe(payload: YoutubeProbeRequest) -> YoutubeProbeResponse:
     )
 
 
+@app.post("/api/youtube/list", response_model=YoutubeListResponse)
+async def youtube_list(payload: YoutubeListRequest) -> YoutubeListResponse:
+    url = str(payload.url)
+
+    try:
+        entries = await asyncio.to_thread(
+            list_youtube_entries,
+            url,
+            limit=payload.limit,
+            cookies_file=settings.yt_dlp_cookies_file,
+        )
+    except UnsupportedUrlError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        log.exception("youtube_list failed", extra={"url": url})
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+    return YoutubeListResponse(
+        entries=[
+            {
+                "id": e.id,
+                "title": e.title,
+                "url": e.url,
+                "duration_seconds": e.duration_seconds,
+                "thumbnail_url": e.thumbnail_url,
+            }
+            for e in entries
+        ]
+    )
+
+
 @app.post("/api/youtube/jobs", response_model=JobInfo)
 async def create_youtube_job(payload: CreateYoutubeJobRequest) -> JobInfo:
     job_id = uuid.uuid4().hex
@@ -146,6 +179,7 @@ async def create_youtube_job(payload: CreateYoutubeJobRequest) -> JobInfo:
             mode=payload.mode,
             format_selector=payload.format,
             max_videos=payload.max_videos,
+            urls=[str(u) for u in payload.urls] if payload.urls else None,
         )
     except UnsupportedUrlError as e:
         log.warning("create_youtube_job rejected", extra={"job_id": job_id, "url": url, "error": str(e)})

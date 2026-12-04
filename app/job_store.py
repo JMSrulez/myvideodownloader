@@ -11,7 +11,14 @@ from typing import Any
 
 from yt_dlp.utils import DownloadError
 
-from .downloader import UnsupportedUrlError, download_best_to_mp4, download_youtube, probe_url, probe_youtube_url
+from .downloader import (
+    UnsupportedUrlError,
+    download_best_to_mp4,
+    download_youtube,
+    download_youtube_urls,
+    probe_url,
+    probe_youtube_url,
+)
 from .models import JobInfo, JobOutput, JobProgress, Platform
 
 
@@ -71,6 +78,7 @@ class _Job:
     youtube_mode: str | None = None
     youtube_format: str | None = None
     youtube_max_videos: int | None = None
+    youtube_urls: list[str] | None = None
 
     progress: JobProgress | None = None
     outputs: list[JobOutput] = field(default_factory=list)
@@ -149,6 +157,7 @@ class JobStore:
         mode: str,
         format_selector: str | None,
         max_videos: int | None,
+        urls: list[str] | None = None,
     ) -> _Job:
         try:
             probe = await asyncio.to_thread(probe_youtube_url, url, cookies_file=self._cookies_file)
@@ -166,6 +175,7 @@ class JobStore:
         job.youtube_mode = mode
         job.youtube_format = format_selector
         job.youtube_max_videos = max_videos
+        job.youtube_urls = urls
         job.progress = JobProgress(stage="queued")
 
         async with self._lock:
@@ -288,16 +298,27 @@ class JobStore:
 
             try:
                 if job.platform == "youtube" and job.youtube_mode:
-                    await asyncio.to_thread(
-                        download_youtube,
-                        url=job.url,
-                        job_dir=job_dir,
-                        progress_cb=hook,
-                        mode=job.youtube_mode,
-                        format_selector=job.youtube_format,
-                        max_videos=job.youtube_max_videos,
-                        cookies_file=self._cookies_file,
-                    )
+                    if job.youtube_urls:
+                        await asyncio.to_thread(
+                            download_youtube_urls,
+                            urls=job.youtube_urls,
+                            job_dir=job_dir,
+                            progress_cb=hook,
+                            mode=job.youtube_mode,
+                            format_selector=job.youtube_format,
+                            cookies_file=self._cookies_file,
+                        )
+                    else:
+                        await asyncio.to_thread(
+                            download_youtube,
+                            url=job.url,
+                            job_dir=job_dir,
+                            progress_cb=hook,
+                            mode=job.youtube_mode,
+                            format_selector=job.youtube_format,
+                            max_videos=job.youtube_max_videos,
+                            cookies_file=self._cookies_file,
+                        )
                 else:
                     await asyncio.to_thread(
                         download_best_to_mp4,

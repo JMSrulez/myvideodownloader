@@ -39,11 +39,29 @@ class YoutubeProbeResponse(BaseModel):
     formats: list[YoutubeFormat] = []
 
 
+class YoutubeListRequest(BaseModel):
+    url: HttpUrl
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class YoutubeListEntry(BaseModel):
+    id: str
+    title: str | None = None
+    url: HttpUrl
+    duration_seconds: int | None = None
+    thumbnail_url: str | None = None
+
+
+class YoutubeListResponse(BaseModel):
+    entries: list[YoutubeListEntry] = []
+
+
 class CreateYoutubeJobRequest(BaseModel):
     url: HttpUrl
     mode: Literal["mp4", "mp3", "native"] = "mp4"
     format: str | None = None
     max_videos: int | None = Field(default=None, ge=1, le=50)
+    urls: list[HttpUrl] | None = None
 
 
 class JobOutput(BaseModel):

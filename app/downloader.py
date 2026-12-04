@@ -245,6 +245,15 @@ class YoutubeProbeResult:
     formats: list[YoutubeFormatInfo]
 
 
+@dataclass(frozen=True)
+class YoutubeListResultEntry:
+    id: str
+    title: str | None
+    url: str
+    duration_seconds: int | None
+    thumbnail_url: str | None
+
+
 def _base_ydl_opts(*, cookies_file: str | None) -> dict[str, Any]:
     opts: dict[str, Any] = {
         "quiet": True,
@@ -409,6 +418,100 @@ def probe_youtube_url(url: str, *, cookies_file: str | None = None) -> YoutubePr
     )
 
 
+def _normalize_youtube_channel_videos_url(url: str) -> str:
+    """Best-effort normalization for channel URLs.
+
+    For channel home pages like:
+      - https://www.youtube.com/@handle
+      - https://www.youtube.com/channel/<id>
+
+    yt-dlp may enumerate mixed tabs. Appending `/videos` makes it more likely
+    to list the latest uploads.
+    """
+
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if "youtube.com" not in host:
+        return url
+
+    qs = parse_qs(parsed.query)
+    if "v" in qs or "list" in qs:
+        return url
+
+    path = parsed.path.rstrip("/")
+    if path.startswith("/watch") or path.startswith("/playlist"):
+        return url
+
+    if path.endswith(("/videos", "/streams", "/shorts", "/playlists")):
+        return url
+
+    if path.startswith(("/@", "/channel/", "/c/", "/user/")):
+        return urlunparse(parsed._replace(path=f"{path}/videos"))
+
+    return url
+
+
+def list_youtube_entries(
+    url: str,
+    *,
+    limit: int = 10,
+    cookies_file: str | None = None,
+) -> list[YoutubeListResultEntry]:
+    url = _normalize_url(url)
+    url = _normalize_youtube_channel_videos_url(url)
+
+    opts = _base_ydl_opts(cookies_file=cookies_file)
+    opts.update(
+        {
+            "noplaylist": False,
+            "playlistend": limit,
+            "extract_flat": "in_playlist",
+            "skip_download": True,
+        }
+    )
+
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+
+    if not isinstance(info, dict):
+        raise UnsupportedUrlError("Unsupported URL")
+
+    entries = info.get("entries")
+    if not isinstance(entries, list):
+        return []
+
+    results: list[YoutubeListResultEntry] = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+
+        vid_id = e.get("id") or e.get("url")
+        if not vid_id or not isinstance(vid_id, str):
+            continue
+
+        raw_url = e.get("url")
+        if isinstance(raw_url, str) and raw_url.startswith("http"):
+            video_url = raw_url
+        else:
+            video_url = f"https://www.youtube.com/watch?v={vid_id}"
+
+        thumb = e.get("thumbnail")
+        if not thumb and vid_id:
+            thumb = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
+
+        results.append(
+            YoutubeListResultEntry(
+                id=vid_id,
+                title=e.get("title") if isinstance(e.get("title"), str) else None,
+                url=video_url,
+                duration_seconds=_coerce_duration_seconds(e.get("duration")),
+                thumbnail_url=thumb if isinstance(thumb, str) else None,
+            )
+        )
+
+    return results
+
+
 ProgressCallback = Callable[[dict[str, Any]], None]
 
 
@@ -565,3 +668,26 @@ def download_youtube(
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.download([url])
+
+
+def download_youtube_urls(
+    *,
+    urls: list[str],
+    job_dir: Path,
+    progress_cb: ProgressCallback,
+    mode: str,
+    format_selector: str | None = None,
+    cookies_file: str | None = None,
+) -> None:
+    """Download a list of individual YouTube video URLs into one job dir."""
+
+    for u in urls:
+        download_youtube(
+            url=u,
+            job_dir=job_dir,
+            progress_cb=progress_cb,
+            mode=mode,
+            format_selector=format_selector,
+            max_videos=None,
+            cookies_file=cookies_file,
+        )

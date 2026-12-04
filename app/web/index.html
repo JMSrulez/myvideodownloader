@@ -70,6 +70,15 @@
             <input id="yt-count" name="yt-count" type="number" min="1" max="50" value="5" />
           </div>
 
+          <div id="yt-playlist-row" class="hidden">
+            <label>10 dernières vidéos (sélection)</label>
+            <div class="row">
+              <button type="button" id="yt-select-all">Tout cocher</button>
+              <button type="button" id="yt-select-none">Tout décocher</button>
+            </div>
+            <div id="yt-playlist-list" class="playlist"></div>
+          </div>
+
           <button id="yt-submit" type="submit">Télécharger</button>
         </form>
 

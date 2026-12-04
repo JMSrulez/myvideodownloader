@@ -143,3 +143,30 @@ button {
 .hidden {
   display: none;
 }
+
+.playlist {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #ececf2;
+  border-radius: 12px;
+  background: #fafbff;
+}
+
+.playlist-item {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.playlist-title {
+  font-weight: 600;
+}
+
+.playlist-sub {
+  color: #666;
+  font-size: 13px;
+}

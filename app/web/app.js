@@ -38,6 +38,10 @@ async function probeYoutube(url) {
   return apiPostJson('/api/youtube/probe', { url });
 }
 
+async function listYoutube(url, limit = 10) {
+  return apiPostJson('/api/youtube/list', { url, limit });
+}
+
 async function createYoutubeJob(payload) {
   return apiPostJson('/api/youtube/jobs', payload);
 }
@@ -235,16 +239,82 @@ function initYoutube() {
   const countRow = document.getElementById('yt-count-row');
   const countInput = document.getElementById('yt-count');
 
+  const playlistRow = document.getElementById('yt-playlist-row');
+  const playlistList = document.getElementById('yt-playlist-list');
+  const selectAllBtn = document.getElementById('yt-select-all');
+  const selectNoneBtn = document.getElementById('yt-select-none');
+
   let lastProbeUrl = null;
   let lastProbe = null;
   let formatsById = new Map();
+  let playlistEntries = [];
+
+  const nativeOption = modeSel.querySelector('option[value="native"]');
+
+  function getSelectedPlaylistUrls() {
+    const urls = [];
+    const inputs = playlistList.querySelectorAll('input[type="checkbox"]');
+    for (const cb of inputs) {
+      if (cb.checked && cb.dataset.url) urls.push(cb.dataset.url);
+    }
+    return urls;
+  }
+
+  function setAllPlaylistChecks(checked) {
+    const inputs = playlistList.querySelectorAll('input[type="checkbox"]');
+    for (const cb of inputs) cb.checked = checked;
+  }
+
+  function renderPlaylist(entries) {
+    playlistList.innerHTML = '';
+    if (!Array.isArray(entries) || entries.length === 0) return;
+
+    for (const e of entries) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'playlist-item';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = true;
+      cb.dataset.url = e.url;
+
+      const info = document.createElement('div');
+
+      const title = document.createElement('div');
+      title.className = 'playlist-title';
+      title.textContent = e.title || e.id || e.url;
+
+      const sub = document.createElement('div');
+      sub.className = 'playlist-sub';
+      const parts = [];
+      if (e.duration_seconds != null) parts.push(formatDuration(e.duration_seconds));
+      if (e.url) parts.push(e.url);
+      sub.textContent = parts.join(' · ');
+
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      wrapper.appendChild(cb);
+      wrapper.appendChild(info);
+      playlistList.appendChild(wrapper);
+    }
+  }
 
   function updateModeUI() {
-    setVisible(nativeRow, modeSel.value === 'native');
+    const isNative = modeSel.value === 'native';
+    setVisible(nativeRow, isNative && !lastProbe?.is_playlist);
   }
 
   function updatePlaylistUI() {
-    setVisible(countRow, !!lastProbe?.is_playlist);
+    const isPlaylist = !!lastProbe?.is_playlist;
+    setVisible(playlistRow, isPlaylist && Array.isArray(playlistEntries) && playlistEntries.length > 0);
+    setVisible(countRow, isPlaylist && (!Array.isArray(playlistEntries) || playlistEntries.length === 0));
+
+    // Native formats are only supported for single videos.
+    if (nativeOption) {
+      nativeOption.disabled = isPlaylist;
+      if (isPlaylist && modeSel.value === 'native') modeSel.value = 'mp4';
+    }
   }
 
   async function doProbe() {
@@ -257,6 +327,9 @@ function initYoutube() {
     const probe = await probeYoutube(url);
     lastProbeUrl = url;
     lastProbe = probe;
+
+    playlistEntries = [];
+    playlistList.innerHTML = '';
 
     renderMeta(probe, els);
     clearLinks(els);
@@ -279,6 +352,15 @@ function initYoutube() {
 
     updatePlaylistUI();
     updateModeUI();
+
+    if (probe.is_playlist) {
+      const list = await listYoutube(url, 10);
+      playlistEntries = Array.isArray(list.entries) ? list.entries : [];
+      renderPlaylist(playlistEntries);
+      updatePlaylistUI();
+      updateModeUI();
+    }
+
     return probe;
   }
 
@@ -289,6 +371,13 @@ function initYoutube() {
       setError(els, err.message || String(err));
     }
   });
+
+  if (selectAllBtn) {
+    selectAllBtn.addEventListener('click', () => setAllPlaylistChecks(true));
+  }
+  if (selectNoneBtn) {
+    selectNoneBtn.addEventListener('click', () => setAllPlaylistChecks(false));
+  }
 
   modeSel.addEventListener('change', updateModeUI);
   updateModeUI();
@@ -311,6 +400,7 @@ function initYoutube() {
         mode: modeSel.value,
         format: null,
         max_videos: null,
+        urls: null,
       };
 
       if (payload.mode === 'native') {
@@ -326,8 +416,17 @@ function initYoutube() {
         }
       }
       if (probe.is_playlist) {
-        const n = parseInt(countInput.value, 10);
-        if (!Number.isNaN(n) && n > 0) payload.max_videos = n;
+        if (payload.mode === 'native') {
+          throw new Error('Le mode natif est disponible uniquement pour une vidéo (pas pour une chaîne/playlist).');
+        }
+
+        const selected = getSelectedPlaylistUrls();
+        if (selected.length > 0) {
+          payload.urls = selected;
+        } else {
+          const n = parseInt(countInput.value, 10);
+          if (!Number.isNaN(n) && n > 0) payload.max_videos = n;
+        }
       }
 
       const job = await createYoutubeJob(payload);
