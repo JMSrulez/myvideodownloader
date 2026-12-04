@@ -62,8 +62,8 @@ def _human_yt_dlp_error(e: DownloadError) -> str:
 class _Job:
     id: str
     url: str
-    platform: Platform | None = None
     created_at: datetime
+    platform: Platform | None = None
     status: str = "queued"
     started_at: datetime | None = None
     finished_at: datetime | None = None
