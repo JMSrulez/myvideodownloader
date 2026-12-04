@@ -185,6 +185,7 @@ function initTabs() {
     tabYoutube.classList.toggle('active', !isGeneral);
     setVisible(panelGeneral, isGeneral);
     setVisible(panelYoutube, !isGeneral);
+    document.body.classList.toggle('youtube-mode', !isGeneral);
   }
 
   tabGeneral.addEventListener('click', () => activate('general'));
@@ -248,6 +249,7 @@ function initYoutube() {
   let lastProbe = null;
   let formatsById = new Map();
   let playlistEntries = [];
+  let playlistLoading = false;
 
   const nativeOption = modeSel.querySelector('option[value="native"]');
 
@@ -307,8 +309,8 @@ function initYoutube() {
 
   function updatePlaylistUI() {
     const isPlaylist = !!lastProbe?.is_playlist;
-    setVisible(playlistRow, isPlaylist && Array.isArray(playlistEntries) && playlistEntries.length > 0);
-    setVisible(countRow, isPlaylist && (!Array.isArray(playlistEntries) || playlistEntries.length === 0));
+    setVisible(playlistRow, isPlaylist);
+    setVisible(countRow, isPlaylist && !playlistLoading && (!Array.isArray(playlistEntries) || playlistEntries.length === 0));
 
     // Native formats are only supported for single videos.
     if (nativeOption) {
@@ -324,11 +326,13 @@ function initYoutube() {
     if (lastProbe && lastProbeUrl === url) return lastProbe;
 
     clearError(els);
+    els.status.textContent = 'Analyse…';
     const probe = await probeYoutube(url);
     lastProbeUrl = url;
     lastProbe = probe;
 
     playlistEntries = [];
+    playlistLoading = false;
     playlistList.innerHTML = '';
 
     renderMeta(probe, els);
@@ -354,11 +358,25 @@ function initYoutube() {
     updateModeUI();
 
     if (probe.is_playlist) {
-      const list = await listYoutube(url, 10);
-      playlistEntries = Array.isArray(list.entries) ? list.entries : [];
-      renderPlaylist(playlistEntries);
+      playlistLoading = true;
       updatePlaylistUI();
       updateModeUI();
+      els.status.textContent = 'Chaîne/playlist détectée — listage des 10 dernières vidéos…';
+      playlistList.innerHTML = '<div class="muted">Listage en cours…</div>';
+
+      try {
+        const list = await listYoutube(url, 10);
+        playlistEntries = Array.isArray(list.entries) ? list.entries : [];
+        renderPlaylist(playlistEntries);
+        if (playlistEntries.length === 0) {
+          playlistList.innerHTML = '<div class="muted">Aucune vidéo trouvée (ou extraction incomplète). Utilise “Nombre de vidéos” en fallback.</div>';
+        }
+        els.status.textContent = 'Liste prête.';
+      } finally {
+        playlistLoading = false;
+        updatePlaylistUI();
+        updateModeUI();
+      }
     }
 
     return probe;
@@ -370,6 +388,19 @@ function initYoutube() {
     } catch (err) {
       setError(els, err.message || String(err));
     }
+  });
+
+  // Auto-analyse on paste/typing for faster UX.
+  let probeTimer = null;
+  urlInput.addEventListener('input', () => {
+    if (probeTimer) clearTimeout(probeTimer);
+    probeTimer = setTimeout(async () => {
+      try {
+        await doProbe();
+      } catch (err) {
+        setError(els, err.message || String(err));
+      }
+    }, 650);
   });
 
   if (selectAllBtn) {

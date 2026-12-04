@@ -8,6 +8,10 @@ body {
   background: #f6f7fb;
 }
 
+body.youtube-mode {
+  background: #fff7e6;
+}
+
 .container {
   max-width: 760px;
   margin: 40px auto;
