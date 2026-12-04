@@ -71,7 +71,17 @@
           </div>
 
           <div id="yt-playlist-row" class="hidden">
-            <label>10 dernières vidéos (sélection)</label>
+            <label for="yt-playlist-filter">Filtre</label>
+            <select id="yt-playlist-filter" name="yt-playlist-filter">
+              <option value="last10" selected>10 dernières (défaut)</option>
+              <option value="24h">Dernières 24h</option>
+              <option value="7d">7 jours</option>
+              <option value="1m">1 mois</option>
+              <option value="6m">6 mois</option>
+              <option value="1y">1 an</option>
+            </select>
+
+            <label>Sélection</label>
             <div class="row">
               <button type="button" id="yt-select-all">Tout cocher</button>
               <button type="button" id="yt-select-none">Tout décocher</button>

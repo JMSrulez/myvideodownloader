@@ -38,8 +38,8 @@ async function probeYoutube(url) {
   return apiPostJson('/api/youtube/probe', { url });
 }
 
-async function listYoutube(url, limit = 10) {
-  return apiPostJson('/api/youtube/list', { url, limit });
+async function listYoutube(url, filter = 'last10', limit = null) {
+  return apiPostJson('/api/youtube/list', { url, filter, limit });
 }
 
 async function createYoutubeJob(payload) {
@@ -244,6 +244,7 @@ function initYoutube() {
   const playlistList = document.getElementById('yt-playlist-list');
   const selectAllBtn = document.getElementById('yt-select-all');
   const selectNoneBtn = document.getElementById('yt-select-none');
+  const playlistFilterSel = document.getElementById('yt-playlist-filter');
 
   let lastProbeUrl = null;
   let lastProbe = null;
@@ -319,6 +320,35 @@ function initYoutube() {
     }
   }
 
+  async function refreshPlaylistList() {
+    if (!lastProbe?.is_playlist) return;
+    const url = urlInput.value.trim();
+    if (!url) return;
+
+    playlistEntries = [];
+    playlistLoading = true;
+    updatePlaylistUI();
+    updateModeUI();
+
+    const filter = playlistFilterSel?.value || 'last10';
+    els.status.textContent = `Chaîne/playlist détectée — listage (${filter})…`;
+    playlistList.innerHTML = '<div class="muted">Listage en cours…</div>';
+
+    try {
+      const list = await listYoutube(url, filter, null);
+      playlistEntries = Array.isArray(list.entries) ? list.entries : [];
+      renderPlaylist(playlistEntries);
+      if (playlistEntries.length === 0) {
+        playlistList.innerHTML = '<div class="muted">Aucune vidéo trouvée avec ce filtre. Essaye une plage plus large.</div>';
+      }
+      els.status.textContent = `Liste prête (${playlistEntries.length}).`;
+    } finally {
+      playlistLoading = false;
+      updatePlaylistUI();
+      updateModeUI();
+    }
+  }
+
   async function doProbe() {
     const url = urlInput.value.trim();
     if (!url) return null;
@@ -358,25 +388,7 @@ function initYoutube() {
     updateModeUI();
 
     if (probe.is_playlist) {
-      playlistLoading = true;
-      updatePlaylistUI();
-      updateModeUI();
-      els.status.textContent = 'Chaîne/playlist détectée — listage des 10 dernières vidéos…';
-      playlistList.innerHTML = '<div class="muted">Listage en cours…</div>';
-
-      try {
-        const list = await listYoutube(url, 10);
-        playlistEntries = Array.isArray(list.entries) ? list.entries : [];
-        renderPlaylist(playlistEntries);
-        if (playlistEntries.length === 0) {
-          playlistList.innerHTML = '<div class="muted">Aucune vidéo trouvée (ou extraction incomplète). Utilise “Nombre de vidéos” en fallback.</div>';
-        }
-        els.status.textContent = 'Liste prête.';
-      } finally {
-        playlistLoading = false;
-        updatePlaylistUI();
-        updateModeUI();
-      }
+      await refreshPlaylistList();
     }
 
     return probe;
@@ -402,6 +414,16 @@ function initYoutube() {
       }
     }, 650);
   });
+
+  if (playlistFilterSel) {
+    playlistFilterSel.addEventListener('change', async () => {
+      try {
+        await refreshPlaylistList();
+      } catch (err) {
+        setError(els, err.message || String(err));
+      }
+    });
+  }
 
   if (selectAllBtn) {
     selectAllBtn.addEventListener('click', () => setAllPlaylistChecks(true));

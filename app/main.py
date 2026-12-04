@@ -141,6 +141,7 @@ async def youtube_list(payload: YoutubeListRequest) -> YoutubeListResponse:
         entries = await asyncio.to_thread(
             list_youtube_entries,
             url,
+            filter=payload.filter,
             limit=payload.limit,
             cookies_file=settings.yt_dlp_cookies_file,
         )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal
 from urllib.parse import parse_qs, urlparse, urlunparse
@@ -454,17 +455,36 @@ def _normalize_youtube_channel_videos_url(url: str) -> str:
 def list_youtube_entries(
     url: str,
     *,
-    limit: int = 10,
+    filter: str = "last10",
+    limit: int | None = None,
     cookies_file: str | None = None,
 ) -> list[YoutubeListResultEntry]:
     url = _normalize_url(url)
     url = _normalize_youtube_channel_videos_url(url)
 
+    filter_to_days: dict[str, int | None] = {
+        "last10": None,
+        "24h": 1,
+        "7d": 7,
+        "1m": 30,
+        "6m": 182,
+        "1y": 365,
+    }
+
+    days = filter_to_days.get(filter)
+    if days is None:
+        effective_limit = limit or 10
+        scan_limit = max(effective_limit, 10)
+    else:
+        effective_limit = limit or 200
+        scan_limit = max(effective_limit, 200)
+        scan_limit = min(scan_limit, 2000)
+
     opts = _base_ydl_opts(cookies_file=cookies_file)
     opts.update(
         {
             "noplaylist": False,
-            "playlistend": limit,
+            "playlistend": scan_limit,
             "extract_flat": "in_playlist",
             "skip_download": True,
         }
@@ -480,10 +500,32 @@ def list_youtube_entries(
     if not isinstance(entries, list):
         return []
 
+    cutoff_date: int | None = None
+    cutoff_ts: int | None = None
+    if days is not None:
+        now = datetime.now(timezone.utc)
+        cutoff = now - timedelta(days=days)
+        cutoff_ts = int(cutoff.timestamp())
+        cutoff_date = int(cutoff.strftime("%Y%m%d"))
+
     results: list[YoutubeListResultEntry] = []
     for e in entries:
         if not isinstance(e, dict):
             continue
+
+        if cutoff_date is not None:
+            upload_date = e.get("upload_date")
+            ts = e.get("timestamp")
+
+            if isinstance(upload_date, str) and upload_date.isdigit() and len(upload_date) == 8:
+                try:
+                    if int(upload_date) < cutoff_date:
+                        continue
+                except Exception:
+                    pass
+            elif isinstance(ts, (int, float)) and cutoff_ts is not None:
+                if int(ts) < cutoff_ts:
+                    continue
 
         vid_id = e.get("id") or e.get("url")
         if not vid_id or not isinstance(vid_id, str):
@@ -508,6 +550,9 @@ def list_youtube_entries(
                 thumbnail_url=thumb if isinstance(thumb, str) else None,
             )
         )
+
+        if len(results) >= effective_limit:
+            break
 
     return results
 

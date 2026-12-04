@@ -41,7 +41,8 @@ class YoutubeProbeResponse(BaseModel):
 
 class YoutubeListRequest(BaseModel):
     url: HttpUrl
-    limit: int = Field(default=10, ge=1, le=50)
+    filter: Literal["last10", "24h", "7d", "1m", "6m", "1y"] = "last10"
+    limit: int | None = Field(default=None, ge=1, le=200)
 
 
 class YoutubeListEntry(BaseModel):
