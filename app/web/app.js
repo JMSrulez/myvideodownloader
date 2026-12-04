@@ -353,7 +353,18 @@ function initYoutube() {
     const url = urlInput.value.trim();
     if (!url) return null;
 
-    if (lastProbe && lastProbeUrl === url) return lastProbe;
+    // Cache: if we already probed this URL, avoid re-probing.
+    // But for playlists/channels we still want to refresh the list
+    // when the user changes the count preset.
+    if (lastProbe && lastProbeUrl === url) {
+      renderMeta(lastProbe, els);
+      updatePlaylistUI();
+      updateModeUI();
+      if (lastProbe.is_playlist) {
+        await refreshPlaylistList();
+      }
+      return lastProbe;
+    }
 
     clearError(els);
     els.status.textContent = 'Analyse…';
