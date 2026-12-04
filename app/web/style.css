@@ -174,3 +174,23 @@ button {
   color: #666;
   font-size: 13px;
 }
+
+.playlist-head {
+  display: grid;
+  gap: 10px;
+}
+
+.playlist-title {
+  font-weight: 800;
+  font-size: 22px;
+}
+
+.pill {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #1f7a2e;
+  color: white;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+}

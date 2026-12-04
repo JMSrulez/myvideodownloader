@@ -80,11 +80,13 @@
           </div>
 
           <div id="yt-playlist-row" class="hidden">
-            <label>Sélection</label>
-            <div id="yt-selected-count" class="muted"></div>
-            <div class="row">
-              <button type="button" id="yt-select-all">Tout cocher</button>
-              <button type="button" id="yt-select-none">Tout décocher</button>
+            <div class="playlist-head">
+              <div class="playlist-title">Sélection</div>
+              <div class="row">
+                <button type="button" id="yt-select-all">Tout cocher</button>
+                <button type="button" id="yt-select-none">Tout décocher</button>
+                <div id="yt-selected-count" class="pill hidden">Sélectionné (0)</div>
+              </div>
             </div>
             <div id="yt-playlist-list" class="playlist"></div>
           </div>

@@ -268,6 +268,7 @@ function initYoutube() {
     if (!selectedCountEl) return;
     if (!lastProbe?.is_playlist) {
       selectedCountEl.textContent = '';
+      setVisible(selectedCountEl, false);
       return;
     }
 
@@ -275,9 +276,11 @@ function initYoutube() {
     const selected = getSelectedPlaylistUrls().length;
     if (total === 0) {
       selectedCountEl.textContent = '';
+      setVisible(selectedCountEl, false);
       return;
     }
-    selectedCountEl.textContent = `${selected} / ${total} vidéos sélectionnées`;
+    selectedCountEl.textContent = `Sélectionné (${selected})`;
+    setVisible(selectedCountEl, true);
   }
 
   function setAllPlaylistChecks(checked) {
