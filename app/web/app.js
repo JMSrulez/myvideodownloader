@@ -237,6 +237,7 @@ function initYoutube() {
 
   let lastProbeUrl = null;
   let lastProbe = null;
+  let formatsById = new Map();
 
   function updateModeUI() {
     setVisible(nativeRow, modeSel.value === 'native');
@@ -263,12 +264,16 @@ function initYoutube() {
 
     // Populate formats (video URLs only)
     formatSel.innerHTML = '';
+    formatsById = new Map();
     if (Array.isArray(probe.formats)) {
       for (const f of probe.formats) {
+        // Only show video formats here; audio-only is handled by MP3 mode.
+        if (f.vcodec === 'none') continue;
         const opt = document.createElement('option');
         opt.value = f.format_id;
         opt.textContent = formatLabel(f);
         formatSel.appendChild(opt);
+        formatsById.set(f.format_id, f);
       }
     }
 
@@ -309,7 +314,16 @@ function initYoutube() {
       };
 
       if (payload.mode === 'native') {
-        payload.format = formatSel.value || null;
+        const formatId = formatSel.value || null;
+        if (formatId) {
+          const f = formatsById.get(formatId);
+          // If this is a video-only format, auto-pair it with bestaudio.
+          if (f && f.vcodec !== 'none' && (!f.acodec || f.acodec === 'none')) {
+            payload.format = `${formatId}+bestaudio/best`;
+          } else {
+            payload.format = formatId;
+          }
+        }
       }
       if (probe.is_playlist) {
         const n = parseInt(countInput.value, 10);
