@@ -413,37 +413,8 @@ function initYoutube() {
     }
   });
 
-  // Auto-analyse on paste/typing for faster UX.
-  let probeTimer = null;
-  urlInput.addEventListener('input', () => {
-    if (probeTimer) clearTimeout(probeTimer);
-    probeTimer = setTimeout(async () => {
-      try {
-        await doProbe();
-      } catch (err) {
-        setError(els, err.message || String(err));
-      }
-    }, 650);
-  });
-
-  if (playlistFilterSel) {
-    playlistFilterSel.addEventListener('change', async () => {
-      try {
-        const url = urlInput.value.trim();
-        if (!url) return;
-
-        // If we already probed this URL and it's a playlist/channel, just refresh the list.
-        // Otherwise probe first (useful when changing filter before the first analysis).
-        if (lastProbe && lastProbeUrl === url && lastProbe.is_playlist) {
-          await refreshPlaylistList();
-        } else {
-          await doProbe();
-        }
-      } catch (err) {
-        setError(els, err.message || String(err));
-      }
-    });
-  }
+  // Only list/probe when the user explicitly clicks "Analyser" (or submits "Télécharger").
+  // Changing the count preset just changes what the next analysis will do.
 
   if (selectAllBtn) {
     selectAllBtn.addEventListener('click', () => setAllPlaylistChecks(true));
