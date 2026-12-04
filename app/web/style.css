@@ -44,12 +44,6 @@ body.youtube-mode {
   position: relative;
 }
 
-.masthead {
-  background: #0b1816;
-  border: 1px solid #426458;
-  box-shadow: 0 0 30px rgba(64, 227, 155, 0.16), 0 16px 42px rgba(0, 0, 0, 0.55);
-}
-
 .masthead h1 {
   margin: 0;
 }
@@ -58,6 +52,10 @@ body.youtube-mode {
   display: block;
   width: 100%;
   height: auto;
+  mask-image:
+    linear-gradient(to right, transparent, black 5px, black calc(100% - 5px), transparent),
+    linear-gradient(to bottom, transparent, black 5px, black calc(100% - 5px), transparent);
+  mask-composite: intersect;
 }
 
 .console {
