@@ -115,6 +115,8 @@ class JobStore:
     async def create_job(self, *, job_id: str, url: str) -> _Job:
         try:
             probe = await asyncio.to_thread(probe_url, url, cookies_file=self._cookies_file)
+        except UnsupportedUrlError:
+            raise
         except DownloadError as e:
             raise UnsupportedUrlError(_human_yt_dlp_error(e)) from e
 
@@ -261,10 +263,14 @@ class JobStore:
                     job.finished_at = _utcnow()
                     job.progress = JobProgress(stage="finished", percent=100.0)
             except UnsupportedUrlError as e:
+                self._log.warning("job failed (unsupported)", extra={"job_id": job_id, "url": job.url, "error": str(e)})
                 await self._fail(job_id, str(e))
             except DownloadError as e:
-                await self._fail(job_id, _human_yt_dlp_error(e))
+                err = _human_yt_dlp_error(e)
+                self._log.warning("job failed (yt-dlp)", extra={"job_id": job_id, "url": job.url, "error": err})
+                await self._fail(job_id, err)
             except Exception as e:
+                self._log.exception("job failed (exception)", extra={"job_id": job_id, "url": job.url})
                 await self._fail(job_id, f"Download failed: {e}")
 
     async def _set_progress(self, job_id: str, progress: JobProgress) -> None:

@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from .downloader import UnsupportedUrlError
 from .job_store import JobStore
 from .models import CreateJobRequest, JobInfo
 from .settings import get_settings
@@ -24,6 +25,8 @@ def _configure_logging(level: str) -> None:
 
 settings = get_settings()
 _configure_logging(settings.log_level)
+
+log = logging.getLogger("api")
 
 job_store = JobStore(
     data_dir=Path(settings.data_dir),
@@ -57,6 +60,11 @@ async def favicon() -> Response:
     return Response(status_code=204)
 
 
+@app.get("/api/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index() -> HTMLResponse:
     html = (web_dir / "index.html").read_text(encoding="utf-8")
@@ -66,10 +74,18 @@ async def index() -> HTMLResponse:
 @app.post("/api/jobs", response_model=JobInfo)
 async def create_job(payload: CreateJobRequest) -> JobInfo:
     job_id = uuid.uuid4().hex
+    url = str(payload.url)
+
     try:
-        job = await job_store.create_job(job_id=job_id, url=str(payload.url))
-    except Exception as e:
+        job = await job_store.create_job(job_id=job_id, url=url)
+    except UnsupportedUrlError as e:
+        log.warning("create_job rejected", extra={"job_id": job_id, "url": url, "error": str(e)})
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        # This is an actual server error: keep it visible in logs.
+        log.exception("create_job failed", extra={"job_id": job_id, "url": url})
+        raise HTTPException(status_code=500, detail="Internal server error")
+
     return job.as_model()
 
 
