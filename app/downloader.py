@@ -18,6 +18,26 @@ class UnsupportedUrlError(RuntimeError):
 Platform = Literal["vimeo", "youtube", "x"]
 
 
+def _coerce_duration_seconds(value: Any) -> int | None:
+    if value is None:
+        return None
+
+    # yt-dlp returns seconds; some extractors may return floats.
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(float(value))
+        except ValueError:
+            return None
+
+    return None
+
+
 def _platform_from_extractor(info: dict[str, Any]) -> Platform | None:
     extractor = (info.get("extractor") or "").lower()
     extractor_key = (info.get("extractor_key") or "").lower()
@@ -211,7 +231,7 @@ def probe_url(url: str, *, cookies_file: str | None = None) -> ProbeResult:
     return ProbeResult(
         platform=platform,
         title=info.get("title"),
-        duration_seconds=info.get("duration"),
+        duration_seconds=_coerce_duration_seconds(info.get("duration")),
         thumbnail_url=info.get("thumbnail"),
         extractor=info.get("extractor"),
     )
