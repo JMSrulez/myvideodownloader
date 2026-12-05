@@ -160,11 +160,72 @@ input[type="checkbox"] {
   background-position: 0 0;
 }
 
+.console-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
 .tabs {
   display: flex;
   gap: 10px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
+}
+
+.language-switch {
+  --flag-width: 50px;
+  --flag-gap: 4px;
+  position: relative;
+  display: flex;
+  gap: var(--flag-gap);
+  margin-inline-start: auto;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel2);
+}
+
+.language-switch::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: var(--flag-width);
+  border-radius: 3px;
+  background: var(--matrix);
+  box-shadow: inset 0 0 0 1px var(--mint);
+  transform: translateX(calc(var(--flag-width) + var(--flag-gap)));
+  transition: transform 0.2s ease;
+  pointer-events: none;
+}
+
+:root[lang="fr"] .language-switch::before {
+  transform: translateX(0);
+}
+
+.language-switch button {
+  display: grid;
+  place-items: center;
+  width: var(--flag-width);
+  padding: 0;
+}
+
+.language-switch button::before,
+.language-switch button::after {
+  content: none;
+}
+
+.language-switch img {
+  display: block;
+  width: 38px;
+  height: auto;
+  opacity: 0.55;
+}
+
+.language-switch button:is(:hover, [aria-pressed="true"]) img {
+  opacity: 1;
 }
 
 .tab {
@@ -317,6 +378,7 @@ form > button[type="submit"] {
 
 @media (prefers-reduced-motion: reduce) {
   :is(button, .link)::after,
+  .language-switch::before,
   .bar {
     transition: none;
   }

@@ -9,13 +9,30 @@ async function readResponseBody(res) {
   }
 }
 
+const apiErrorKeys = new Map([
+  ['Unsupported URL', 'unsupportedUrl'],
+  ['Only Vimeo, YouTube, X and LinkedIn URLs are supported for now', 'supportedSites'],
+  ['Internal server error', 'serverError'],
+  ['job not found', 'jobNotFound'],
+  ['Missing format for native mode', 'missingNativeFormat'],
+]);
+
+class InterfaceError extends Error {
+  constructor(key, values) {
+    super(translate(key, values));
+    this.key = key;
+    this.values = values;
+  }
+}
+
 function errorFromResponse(res, body) {
   const detail = body?.json?.detail;
-  if (typeof detail === 'string' && detail.trim() !== '') return detail;
-
-  const text = (body?.text || '').trim();
-  if (text) return `${res.status} ${res.statusText}: ${text}`;
-  return `${res.status} ${res.statusText}`;
+  const key = apiErrorKeys.get(detail);
+  if (key) return new InterfaceError(key);
+  const message = typeof detail === 'string' && detail.trim()
+    ? detail
+    : `${res.status} ${res.statusText}`.trim();
+  return new InterfaceError('requestError', { detail: message });
 }
 
 async function apiPostJson(path, payload) {
@@ -25,8 +42,8 @@ async function apiPostJson(path, payload) {
     body: JSON.stringify(payload),
   });
   const body = await readResponseBody(res);
-  if (!res.ok) throw new Error(errorFromResponse(res, body));
-  if (!body.json) throw new Error('Réponse serveur invalide (non-JSON)');
+  if (!res.ok) throw errorFromResponse(res, body);
+  if (!body.json) throw new InterfaceError('invalidResponse');
   return body.json;
 }
 
@@ -49,8 +66,8 @@ async function createYoutubeJob(payload) {
 async function getJob(jobId) {
   const res = await fetch(`/api/jobs/${jobId}`);
   const body = await readResponseBody(res);
-  if (!res.ok) throw new Error(errorFromResponse(res, body));
-  if (!body.json) throw new Error('Réponse serveur invalide (non-JSON)');
+  if (!res.ok) throw errorFromResponse(res, body);
+  if (!body.json) throw new InterfaceError('invalidResponse');
   return body.json;
 }
 
@@ -66,13 +83,16 @@ function setVisible(el, visible) {
   else el.classList.add('hidden');
 }
 
-function setError(els, msg) {
-  els.error.textContent = msg;
+function setError(els, error) {
+  if (!(error instanceof InterfaceError)) {
+    error = new InterfaceError('requestError', { detail: error.message || String(error) });
+  }
+  setMessage(els.error, error.key, error.values);
   setVisible(els.error, true);
 }
 
 function clearError(els) {
-  els.error.textContent = '';
+  clearMessage(els.error);
   setVisible(els.error, false);
 }
 
@@ -87,7 +107,11 @@ function resetProgress(els) {
 function renderMeta(meta, els) {
   setVisible(els.meta, true);
   els.title.textContent = meta.title || '';
-  els.duration.textContent = meta.duration_seconds ? `Durée: ${formatDuration(meta.duration_seconds)}` : '';
+  if (meta.duration_seconds != null) {
+    setMessage(els.duration, 'duration', { value: formatDuration(meta.duration_seconds) });
+  } else {
+    clearMessage(els.duration);
+  }
   if (meta.thumbnail_url) {
     els.thumb.src = meta.thumbnail_url;
     els.thumb.alt = meta.title || '';
@@ -98,20 +122,9 @@ function renderMeta(meta, els) {
 }
 
 function renderJob(job, els) {
-  setVisible(els.meta, true);
-
-  els.title.textContent = job.title || '';
-  els.duration.textContent = job.duration_seconds ? `Durée: ${formatDuration(job.duration_seconds)}` : '';
-  if (job.thumbnail_url) {
-    els.thumb.src = job.thumbnail_url;
-    els.thumb.alt = job.title || '';
-    els.thumb.style.display = 'block';
-  } else {
-    els.thumb.style.display = 'none';
-  }
-
+  renderMeta(job, els);
   const stage = job.progress?.stage || job.status;
-  els.status.textContent = `Statut: ${job.status} (${stage})`;
+  setMessage(els.status, stage === job.status ? 'status' : 'statusWithStage', { status: job.status, stage });
 
   const percent = job.progress?.percent;
   if (percent != null) {
@@ -125,14 +138,16 @@ function renderJob(job, els) {
     for (const out of job.outputs) {
       const a = document.createElement('a');
       a.href = `/api/jobs/${job.id}/download?file=${encodeURIComponent(out.filename)}`;
-      a.textContent = `Télécharger: ${out.filename}`;
+      setMessage(a, 'downloadFile', { filename: out.filename });
       a.className = 'link';
       els.links.appendChild(a);
     }
   }
 
   if (job.status === 'failed') {
-    setError(els, job.error || 'Échec du téléchargement');
+    setError(els, job.error
+      ? new InterfaceError('downloadError', { detail: job.error })
+      : new InterfaceError('downloadFailed'));
   }
 }
 
@@ -223,7 +238,7 @@ function initGeneral() {
       renderJob(job, els);
       await pollJob(job.id, els);
     } catch (err) {
-      setError(els, err.message || String(err));
+      setError(els, err);
     }
   });
 }
@@ -267,7 +282,7 @@ function initYoutube() {
   function updateSelectedCount() {
     if (!selectedCountEl) return;
     if (!lastProbe?.is_playlist) {
-      selectedCountEl.textContent = '';
+      clearMessage(selectedCountEl);
       setVisible(selectedCountEl, false);
       return;
     }
@@ -275,11 +290,11 @@ function initYoutube() {
     const total = playlistList.querySelectorAll('input[type="checkbox"]').length;
     const selected = getSelectedPlaylistUrls().length;
     if (total === 0) {
-      selectedCountEl.textContent = '';
+      clearMessage(selectedCountEl);
       setVisible(selectedCountEl, false);
       return;
     }
-    selectedCountEl.textContent = `Sélectionné (${selected})`;
+    setMessage(selectedCountEl, 'selected', { count: selected });
     setVisible(selectedCountEl, true);
   }
 
@@ -344,6 +359,14 @@ function initYoutube() {
     }
   }
 
+  function showPlaylistMessage(key) {
+    const message = document.createElement('div');
+    message.className = 'muted';
+    setMessage(message, key);
+    playlistList.replaceChildren(message);
+    updateSelectedCount();
+  }
+
   async function refreshPlaylistList() {
     if (!lastProbe?.is_playlist) return;
     const url = urlInput.value.trim();
@@ -355,17 +378,17 @@ function initYoutube() {
     updateModeUI();
 
     const filter = playlistFilterSel?.value || '10';
-    els.status.textContent = `Chaîne/playlist détectée — listage (${filter} vidéos)…`;
-    playlistList.innerHTML = '<div class="muted">Listage en cours…</div>';
+    setMessage(els.status, 'listingChannel', { count: filter });
+    showPlaylistMessage('listing');
 
     try {
       const list = await listYoutube(url, filter, null);
       playlistEntries = Array.isArray(list.entries) ? list.entries : [];
       renderPlaylist(playlistEntries);
       if (playlistEntries.length === 0) {
-        playlistList.innerHTML = '<div class="muted">Aucune vidéo trouvée avec ce filtre. Essaye une plage plus large.</div>';
+        showPlaylistMessage('emptyList');
       }
-      els.status.textContent = `Liste prête (${playlistEntries.length}).`;
+      setMessage(els.status, 'listReady', { count: playlistEntries.length });
     } finally {
       playlistLoading = false;
       updatePlaylistUI();
@@ -391,7 +414,7 @@ function initYoutube() {
     }
 
     clearError(els);
-    els.status.textContent = 'Analyse…';
+    setMessage(els.status, 'analyzing');
     const probe = await probeYoutube(url);
     lastProbeUrl = url;
     lastProbe = probe;
@@ -424,6 +447,8 @@ function initYoutube() {
 
     if (probe.is_playlist) {
       await refreshPlaylistList();
+    } else {
+      setMessage(els.status, 'ready');
     }
 
     return probe;
@@ -433,7 +458,7 @@ function initYoutube() {
     try {
       await doProbe();
     } catch (err) {
-      setError(els, err.message || String(err));
+      setError(els, err);
     }
   });
 
@@ -485,7 +510,7 @@ function initYoutube() {
       }
       if (probe.is_playlist) {
         if (payload.mode === 'native') {
-          throw new Error('Le mode natif est disponible uniquement pour une vidéo (pas pour une chaîne/playlist).');
+          throw new InterfaceError('nativeSingle');
         }
 
         const selected = getSelectedPlaylistUrls();
@@ -501,11 +526,12 @@ function initYoutube() {
       renderJob(job, els);
       await pollJob(job.id, els);
     } catch (err) {
-      setError(els, err.message || String(err));
+      setError(els, err);
     }
   });
 }
 
+initLanguage();
 initTabs();
 initGeneral();
 initYoutube();

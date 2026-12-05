@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,18 +16,28 @@
       </header>
 
       <div class="console">
-        <div class="tabs">
-          <button type="button" class="tab active" id="tab-general">Général</button>
-          <button type="button" class="tab" id="tab-youtube">YouTube</button>
+        <div class="console-toolbar">
+          <div class="tabs">
+            <button type="button" class="tab active" id="tab-general" data-i18n="general">General</button>
+            <button type="button" class="tab" id="tab-youtube">YouTube</button>
+          </div>
+          <div class="language-switch" role="group" aria-label="Language" data-i18n-label="language">
+            <button type="button" data-language="fr" lang="fr" aria-label="Français" aria-pressed="false">
+              <img src="/static/lang-fr.png" alt="" width="128" height="86" />
+            </button>
+            <button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="true">
+              <img src="/static/lang-en.png" alt="" width="128" height="86" />
+            </button>
+          </div>
         </div>
 
         <section id="panel-general">
-          <p class="muted">Vimeo, YouTube, X et LinkedIn · MP4 par défaut</p>
+          <p class="muted" data-i18n="generalIntro">Vimeo, YouTube, X and LinkedIn · MP4 by default</p>
 
           <form id="form">
-            <label for="url">URL vidéo</label>
+            <label for="url" data-i18n="videoUrl">Video URL</label>
             <input id="url" name="url" type="url" placeholder="https://..." required />
-            <button id="submit" type="submit">Télécharger</button>
+            <button id="submit" type="submit" data-i18n="download">Download</button>
           </form>
 
           <section id="meta" class="card hidden">
@@ -49,18 +59,18 @@
         </section>
 
         <section id="panel-youtube" class="hidden">
-          <p class="muted">YouTube: MP3 audio, formats natifs, ou chaîne/playlist.</p>
+          <p class="muted" data-i18n="youtubeIntro">YouTube: MP3 audio, native formats, or channel/playlist.</p>
 
           <form id="yt-form">
-            <label for="yt-url">URL YouTube (vidéo ou chaîne)</label>
+            <label for="yt-url" data-i18n="youtubeUrl">YouTube URL (video or channel)</label>
             <input id="yt-url" name="yt-url" type="url" placeholder="https://..." required />
 
-            <label for="yt-playlist-filter">Nombre de vidéos (chaîne/playlist)</label>
+            <label for="yt-playlist-filter" data-i18n="videoCount">Number of videos (channel/playlist)</label>
             <div class="row">
-              <button type="button" id="yt-analyze">Analyser</button>
+              <button type="button" id="yt-analyze" data-i18n="analyze">Analyze</button>
               <select id="yt-playlist-filter" name="yt-playlist-filter">
                 <option value="5">5</option>
-                <option value="10" selected>10 (défaut)</option>
+                <option value="10" selected data-i18n="defaultCount">10 (default)</option>
                 <option value="50">50</option>
                 <option value="100">100</option>
                 <option value="500">500</option>
@@ -68,36 +78,36 @@
               </select>
             </div>
 
-            <label for="yt-mode">Mode</label>
+            <label for="yt-mode" data-i18n="mode">Mode</label>
             <select id="yt-mode" name="yt-mode">
-              <option value="mp4">MP4 (meilleure, forcé)</option>
-              <option value="mp3">MP3 (audio seulement)</option>
-              <option value="native">Natif (choisir format)</option>
+              <option value="mp4" data-i18n="mp4">MP4 (best quality, forced)</option>
+              <option value="mp3" data-i18n="mp3">MP3 (audio only)</option>
+              <option value="native" data-i18n="native">Native (choose format)</option>
             </select>
 
             <div id="yt-native-row" class="hidden">
-              <label for="yt-format">Format natif</label>
+              <label for="yt-format" data-i18n="nativeFormat">Native format</label>
               <select id="yt-format" name="yt-format"></select>
             </div>
 
             <div id="yt-count-row" class="hidden">
-              <label for="yt-count">Nombre de vidéos (chaîne/playlist)</label>
+              <label for="yt-count" data-i18n="videoCount">Number of videos (channel/playlist)</label>
               <input id="yt-count" name="yt-count" type="number" min="1" max="50" value="5" />
             </div>
 
             <div id="yt-playlist-row" class="hidden">
               <div class="playlist-head">
-                <div class="playlist-head-title">Sélection</div>
+                <div class="playlist-head-title" data-i18n="selection">Selection</div>
                 <div class="row">
-                  <button type="button" id="yt-select-all">Tout cocher</button>
-                  <button type="button" id="yt-select-none">Tout décocher</button>
-                  <div id="yt-selected-count" class="pill hidden">Sélectionné (0)</div>
+                  <button type="button" id="yt-select-all" data-i18n="selectAll">Select all</button>
+                  <button type="button" id="yt-select-none" data-i18n="selectNone">Deselect all</button>
+                  <div id="yt-selected-count" class="pill hidden"></div>
                 </div>
               </div>
               <div id="yt-playlist-list" class="playlist"></div>
             </div>
 
-            <button id="yt-submit" type="submit">Télécharger</button>
+            <button id="yt-submit" type="submit" data-i18n="download">Download</button>
           </form>
 
           <section id="yt-meta" class="card hidden">
@@ -119,6 +129,7 @@
         </section>
       </div>
     </main>
+    <script src="/static/i18n.js"></script>
     <script src="/static/app.js"></script>
   </body>
 </html>
